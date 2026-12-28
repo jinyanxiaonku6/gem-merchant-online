@@ -1,7 +1,7 @@
 services:
   - type: web
     name: gem-merchant-online
-    env: node
+    runtime: node
     plan: free
     region: singapore
     buildCommand: npm install

@@ -1,0 +1,17 @@
+{
+  "name": "gem-merchant-online",
+  "version": "1.0.0",
+  "description": "宝石商人（Splendor 规则）2-4 人在线联机桌游，支持 AI 陪玩与 Render 一键部署",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/gameEngine.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

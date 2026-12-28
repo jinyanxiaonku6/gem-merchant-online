@@ -104,3 +104,20 @@ export function crownSvg(size = 18) {
     <rect x="3" y="18" width="18" height="2.4" rx="1" fill="#d4af5f"/>
   </svg>`;
 }
+
+// 统一「永久折扣卡牌」迷你符号（圆角矩形=卡，圆形=筹码，帮新手一眼区分）
+export function cardChipSvg(color, size = 16) {
+  const fills = {
+    white: ['#f8fafc', '#475569'],
+    blue:  ['#3b82f6', '#bfdbfe'],
+    green: ['#10b981', '#a7f3d0'],
+    red:   ['#ef4444', '#fecaca'],
+    black: ['#334155', '#cbd5e1'],
+  };
+  const [fill, stroke] = fills[color] || fills.white;
+  const w = Math.round(size * 0.8);
+  return `<svg width="${w}" height="${size}" viewBox="0 0 14 18" class="mini-card-svg" aria-hidden="true">
+    <rect x="1" y="1" width="12" height="16" rx="2.5" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+    <rect x="2.8" y="3" width="8.4" height="3.2" rx="1" fill="rgba(255,255,255,0.45)"/>
+  </svg>`;
+}

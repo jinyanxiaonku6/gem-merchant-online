@@ -120,11 +120,21 @@
 
       <!-- 中央公共牌桌 -->
       <div class="center-board">
+        <!-- 新手友好：回合引导与图例条 -->
+        <div class="guide-bar" id="guide-bar">
+          <div class="guide-tip" id="guide-tip">轮到你时，从拿宝石、买卡、保留卡里任选 1 项行动</div>
+          <div class="guide-legend">
+            <span class="legend-item"><i class="legend-dot round"></i>圆形 = 一次性筹码</span>
+            <span class="legend-item"><i class="legend-dot rect"></i>方牌 = 永久折扣卡</span>
+            <span class="legend-item"><i class="legend-dot gold"></i>金 = 百搭</span>
+          </div>
+        </div>
+
         <!-- 贵族区 -->
         <div class="nobles-strip">
-          <div class="section-label">
-            <span>贵族</span>
-            <small>仅看已买卡折扣 · 回合末自动+3分</small>
+          <div class="section-label nobles-label">
+            <span>贵族赏赐</span>
+            <small>只算<strong>方牌永久折扣</strong><br/>不算圆形筹码 · 达标自动 +3 分</small>
           </div>
           <div id="nobles-list" class="nobles-list"></div>
         </div>

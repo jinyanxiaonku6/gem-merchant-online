@@ -1,6 +1,6 @@
 'use strict';
 
-import { GEM_COLORS, ALL_COLORS, GEM_META, gemSvg, crownSvg } from './icons.js';
+import { GEM_COLORS, ALL_COLORS, GEM_META, gemSvg, crownSvg, cardChipSvg } from './icons.js';
 import { sound } from './sound.js';
 
 const STORAGE_KEY = 'gem_merchant_session_v1';
@@ -72,16 +72,27 @@ function clearSession() {
 
 function calcPayment(player, card) {
   const pay = { white: 0, blue: 0, green: 0, red: 0, black: 0, gold: 0 };
+  const missing = { white: 0, blue: 0, green: 0, red: 0, black: 0 };
+  const netCost = { white: 0, blue: 0, green: 0, red: 0, black: 0 };
   let goldNeeded = 0;
+  let totalPayTokens = 0;
   for (const c of GEM_COLORS) {
     const net = Math.max(0, (card.cost[c] || 0) - (player.bonuses[c] || 0));
+    netCost[c] = net;
     const fromTokens = Math.min(player.tokens[c] || 0, net);
     pay[c] = fromTokens;
-    goldNeeded += net - fromTokens;
+    totalPayTokens += fromTokens;
+    const miss = net - fromTokens;
+    missing[c] = miss;
+    goldNeeded += miss;
   }
   pay.gold = goldNeeded;
-  const affordable = goldNeeded <= (player.tokens.gold || 0);
-  return { affordable, pay, goldNeeded, shortfall: Math.max(0, goldNeeded - (player.tokens.gold || 0)) };
+  const goldHave = player.tokens.gold || 0;
+  const affordable = goldNeeded <= goldHave;
+  const shortfall = Math.max(0, goldNeeded - goldHave);
+  const goldUsable = Math.min(goldNeeded, goldHave);
+  const isFree = affordable && totalPayTokens === 0 && goldNeeded === 0;
+  return { affordable, pay, goldNeeded, shortfall, goldUsable, missing, netCost, isFree };
 }
 
 function getMe() {
@@ -171,52 +182,184 @@ function renderWaiting() {
 }
 
 // ==================== 渲染：游戏牌桌 ====================
-function renderCardHtml(card, viewer, { affordableHighlight = false, dataAttr = '' } = {}) {
-  const pay = viewer ? calcPayment(viewer, card) : { affordable: false };
-  const afford = affordableHighlight && pay.affordable;
+function findCardById(cardId) {
+  if (!state.game || !cardId) return null;
+  for (const lv of [1, 2, 3]) {
+    const hit = state.game.board[lv].find((c) => c.id === cardId);
+    if (hit) return hit;
+  }
+  const me = getMe();
+  if (me) {
+    const r = me.reserved.find((c) => c.id === cardId);
+    if (r) return r;
+  }
+  return null;
+}
+
+function updateHoverAssetLink(card) {
+  const boxes = document.querySelectorAll('.my-gem-box');
+  boxes.forEach((box) => {
+    box.classList.remove('link-ok', 'link-miss', 'link-dim');
+    const tag = box.querySelector('.link-tag');
+    if (tag) tag.remove();
+  });
+  const me = getMe();
+  if (!card || !me) return;
+  const pay = calcPayment(me, card);
+  boxes.forEach((box) => {
+    const c = box.dataset.assetColor;
+    if (c === 'gold') {
+      if (pay.goldNeeded > 0) {
+        box.classList.add(pay.affordable ? 'link-ok' : 'link-miss');
+        const tag = document.createElement('span');
+        tag.className = `link-tag ${pay.affordable ? 'ok' : 'miss'}`;
+        tag.textContent = pay.affordable ? `用${pay.goldNeeded}` : `差${pay.shortfall}`;
+        box.appendChild(tag);
+      } else {
+        box.classList.add('link-dim');
+      }
+      return;
+    }
+    const cost = card.cost[c] || 0;
+    if (cost === 0) {
+      box.classList.add('link-dim');
+      return;
+    }
+    const miss = pay.missing[c];
+    box.classList.add(miss > 0 ? 'link-miss' : 'link-ok');
+    const tag = document.createElement('span');
+    tag.className = `link-tag ${miss > 0 ? 'miss' : 'ok'}`;
+    tag.textContent = miss > 0 ? `差${miss}` : `够用`;
+    box.appendChild(tag);
+  });
+}
+
+function renderCardHtml(card, viewer, { affordableHighlight = false, dataAttr = '', showStatus = true } = {}) {
+  const pay = viewer ? calcPayment(viewer, card) : null;
+  const afford = Boolean(affordableHighlight && pay && pay.affordable);
   const costs = GEM_COLORS
     .filter((c) => (card.cost[c] || 0) > 0)
     .map((c) => {
       const raw = card.cost[c];
       const discount = viewer ? (viewer.bonuses[c] || 0) : 0;
-      const done = viewer && discount >= raw;
-      return `<span class="cost-pip c-${c} ${done ? 'discounted' : ''}" title="${GEM_META[c].name} ${raw}${discount > 0 ? `（已减${Math.min(discount, raw)}）` : ''}">${raw}</span>`;
+      const net = Math.max(0, raw - discount);
+      const done = viewer && net === 0;
+      const haveTok = viewer ? (viewer.tokens[c] || 0) : 0;
+      const enoughHere = viewer && net <= haveTok;
+      const tip = `${GEM_META[c].name} 原价 ${raw}${discount > 0 ? `，方牌已减 ${Math.min(discount, raw)}，还需筹码 ${net}` : ''}${viewer ? `（你有筹码 ${haveTok}）` : ''}`;
+      if (done) {
+        return `<span class="cost-pip c-${c} discounted" title="${tip}">✓</span>`;
+      }
+      const cls = !viewer ? '' : (enoughHere ? 'have-enough' : 'need-more');
+      const strike = discount > 0 ? `<em class="raw-strike">${raw}</em>` : '';
+      return `<span class="cost-pip c-${c} ${cls}" title="${tip}">${strike}${net}</span>`;
     })
     .join('');
 
+  let statusHtml = '';
+  if (showStatus && viewer && pay) {
+    if (pay.isFree) {
+      statusHtml = `<div class="card-status status-free">免费可购!</div>`;
+    } else if (pay.affordable) {
+      const goldNote = pay.goldNeeded > 0 ? ` · 用${pay.goldNeeded}金` : '';
+      statusHtml = `<div class="card-status status-ok">${affordableHighlight ? '可购买' : '买得起'}${goldNote}</div>`;
+    } else {
+      const missChips = GEM_COLORS
+        .filter((c) => pay.missing[c] > 0)
+        .map((c) => `<span class="miss-dot c-${c}" title="还差 ${pay.missing[c]} 枚${GEM_META[c].name}">${pay.missing[c]}</span>`)
+        .join('');
+      const goldHint = pay.goldUsable > 0 ? `<span class="miss-gold">−${pay.goldUsable}金</span>` : '';
+      statusHtml = `<div class="card-status status-miss"><span class="miss-lbl">缺</span>${missChips}${goldHint}</div>`;
+    }
+  }
+
   return `
-    <div class="dev-card bonus-${card.bonus} ${afford ? 'affordable' : ''}" ${dataAttr}>
-      ${afford ? '<span class="afford-tag">可购</span>' : ''}
+    <div class="dev-card bonus-${card.bonus} ${afford ? 'affordable' : ''}" data-card-hover="${esc(card.id)}" ${dataAttr}>
       <div class="card-top">
         <span class="card-pts ${card.points === 0 ? 'zero' : ''}">${card.points || ''}</span>
-        <span class="card-bonus-badge">${gemSvg(card.bonus, 24)}</span>
+        <span class="card-bonus-badge" title="买下后永久获得 1 张${GEM_META[card.bonus].name}折扣">${gemSvg(card.bonus, 23)}</span>
       </div>
       <div class="card-costs">${costs}</div>
+      ${statusHtml}
     </div>
   `;
 }
 
 function renderNobleHtml(noble, viewer, clickable = false) {
-  const ready = viewer && GEM_COLORS.every((c) => (viewer.bonuses[c] || 0) >= (noble.req[c] || 0));
+  let missingTotal = 0;
   const reqs = GEM_COLORS
     .filter((c) => (noble.req[c] || 0) > 0)
     .map((c) => {
       const have = viewer ? (viewer.bonuses[c] || 0) : 0;
       const need = noble.req[c];
       const met = have >= need;
-      return `<span class="noble-req-chip ${met ? 'met' : ''}">${gemSvg(c, 13)}${viewer ? `${have}/${need}` : need}</span>`;
+      const miss = Math.max(0, need - have);
+      missingTotal += miss;
+      const pct = Math.min(100, Math.round((have / need) * 100));
+      return `
+        <div class="noble-req-row ${met ? 'met' : ''}" title="${GEM_META[c].name}永久折扣卡：已有 ${have} 张 / 需要 ${need} 张">
+          <span class="noble-req-icon">${cardChipSvg(c, 15)}</span>
+          <span class="noble-req-bar"><i style="width:${pct}%"></i></span>
+          <span class="noble-req-num">${met ? '✓' : `${have}/${need}`}</span>
+        </div>
+      `;
     })
     .join('');
+
+  const ready = Boolean(viewer && missingTotal === 0);
+  const stateLabel = clickable
+    ? '点击领取 (+3分)'
+    : ready
+      ? '已达标 · 回合末自动来访'
+      : `再买 ${missingTotal} 张对应色卡`;
 
   return `
     <div class="noble-tile ${ready ? 'ready' : ''} ${clickable ? 'clickable' : ''}" ${clickable ? `data-choose-noble="${esc(noble.id)}"` : ''}>
       <div class="noble-head">
         <span class="noble-name">${esc(noble.name)}</span>
-        <span class="noble-pts">${crownSvg(15)}+${noble.points}</span>
+        <span class="noble-pts">${crownSvg(14)}+${noble.points}</span>
       </div>
       <div class="noble-reqs">${reqs}</div>
+      <div class="noble-foot ${ready ? 'ready' : ''}">${stateLabel}</div>
     </div>
   `;
+}
+
+function renderGuideBar(me) {
+  const tipEl = $('guide-tip');
+  if (!tipEl || !state.game || !me) return;
+  const myTurn = isMyTurn();
+  const activePlayer = state.game.players[state.game.currentPlayerIndex];
+
+  if (state.game.phase === 'finished') {
+    tipEl.innerHTML = '本局已结束，查看结算排行或由房主开启下一局。';
+    return;
+  }
+  if (!myTurn) {
+    tipEl.innerHTML = `等待 <strong>${esc(activePlayer ? activePlayer.name : '')}</strong> 行动…（你可以先悬停发展卡，看底部资产还差什么）`;
+    return;
+  }
+  if (state.game.phase === 'return_tokens') {
+    tipEl.innerHTML = `请退回 <strong>${state.game.pendingReturnCount}</strong> 枚多余筹码，保持不超过 10 枚上限。`;
+    return;
+  }
+  if (state.game.phase === 'choose_noble') {
+    tipEl.innerHTML = '恭喜！你同时满足多位贵族，请任选 <strong>1 位</strong>来访（+3 分）。';
+    return;
+  }
+
+  const allBuyCandidates = [
+    ...state.game.board[1],
+    ...state.game.board[2],
+    ...state.game.board[3],
+    ...me.reserved,
+  ];
+  const affordCount = allBuyCandidates.filter((c) => calcPayment(me, c).affordable).length;
+  if (affordCount > 0) {
+    tipEl.innerHTML = `轮到你啦！当前有 <strong>${affordCount} 张</strong>发展卡亮金框可直接购买（也可拿宝石或保留卡）。`;
+  } else {
+    tipEl.innerHTML = '轮到你啦！当前暂无买得起的卡，推荐先点下方 <strong>3 个不同色筹码</strong>（或堆 ≥ 4 拿 2 个同色）攒钱。';
+  }
 }
 
 function renderBankSummary(me) {
@@ -343,7 +486,8 @@ function renderGame() {
     `;
   }).join('');
 
-  // 贵族区
+  // 贵族区 & 回合新手引导条
+  renderGuideBar(me);
   $('nobles-list').innerHTML = game.nobles.length > 0
     ? game.nobles.map((n) => renderNobleHtml(n, me, false)).join('')
     : '<span style="font-size:12px;color:var(--text-muted)">场上贵族已被全部迎回</span>';
@@ -377,47 +521,73 @@ function renderGame() {
     `;
   }).join('');
 
-  // 宝石银行
+  // 宝石银行（带上“我已有 X”直觉提示）
   const countsMap = {};
   for (const c of state.selectedTokens) countsMap[c] = (countsMap[c] || 0) + 1;
   $('bank-tokens').innerHTML = ALL_COLORS.map((c) => {
     const count = game.bank[c] || 0;
+    const mineCount = me.tokens[c] || 0;
     const isGold = c === 'gold';
     const pickedN = countsMap[c] || 0;
     const disabled = isGold || !myTurn || game.phase !== 'action' || count === 0;
     return `
-      <button type="button" class="token-btn t-${c} ${pickedN > 0 ? 'selected' : ''}" data-bank-gem="${c}" ${disabled ? 'disabled' : ''} title="${GEM_META[c].name}（剩余 ${count}）">
-        ${pickedN > 0 ? `<span class="token-pick-badge">+${pickedN}</span>` : ''}
-        ${gemSvg(c, 26)}
-        <span class="token-label">${GEM_META[c].short}</span>
-        <span class="token-count-pill">${count}</span>
-      </button>
+      <div class="bank-token-wrap">
+        <button type="button" class="token-btn t-${c} ${pickedN > 0 ? 'selected' : ''}" data-bank-gem="${c}" ${disabled ? 'disabled' : ''} title="${GEM_META[c].name}：公共堆剩 ${count} 枚 · 你已有 ${mineCount} 枚">
+          ${pickedN > 0 ? `<span class="token-pick-badge">+${pickedN}</span>` : ''}
+          ${gemSvg(c, 26)}
+          <span class="token-label">${GEM_META[c].name}</span>
+          <span class="token-count-pill">${count}</span>
+        </button>
+        <span class="token-mine-sub">我有 <b>${mineCount}</b></span>
+      </div>
     `;
   }).join('');
   renderBankSummary(me);
 
-  // 我的控制台
+  // 我的控制台（超大清晰数字 + 与发展卡同色系对应 + 筹码/方牌折扣严格区分）
   const myDash = $('my-dashboard');
   myDash.classList.toggle('my-turn', myTurn);
   const myGemBoxes = ALL_COLORS.map((c) => {
     if (c === 'gold') {
       return `
-        <div class="my-gem-box">
-          ${gemSvg('gold', 24)}
-          <div class="my-gem-nums">
-            <span class="disc-line">百搭</span>
-            <span class="tok-line">筹码 ${me.tokens.gold}</span>
+        <div class="my-gem-box asset-gold" data-asset-color="gold" title="黄金是万能筹码，买卡差什么颜色自动抵扣">
+          <div class="asset-head">
+            ${gemSvg('gold', 20)}
+            <span>黄金 · 百搭</span>
           </div>
+          <div class="asset-nums single">
+            <div class="asset-stat stat-tok">
+              <span class="stat-icon round-mini"></span>
+              <span class="stat-val">${me.tokens.gold}</span>
+              <span class="stat-lbl">万能筹码</span>
+            </div>
+          </div>
+          <div class="asset-total">缺任意色均可抵 <b>${me.tokens.gold}</b></div>
         </div>
       `;
     }
+    const disc = me.bonuses[c] || 0;
+    const tok = me.tokens[c] || 0;
+    const totalPower = disc + tok;
     return `
-      <div class="my-gem-box">
-        ${gemSvg(c, 24)}
-        <div class="my-gem-nums">
-          <span class="disc-line">折扣 ${me.bonuses[c]}</span>
-          <span class="tok-line">筹码 ${me.tokens[c]}</span>
+      <div class="my-gem-box asset-${c}" data-asset-color="${c}" title="${GEM_META[c].name}：方牌永久折扣 ${disc} + 圆形筹码 ${tok} = 当前可抵 ${totalPower}">
+        <div class="asset-head">
+          ${gemSvg(c, 20)}
+          <span>${GEM_META[c].name}</span>
         </div>
+        <div class="asset-nums">
+          <div class="asset-stat stat-disc" title="已买发展卡提供的永久折扣（也用于凑贵族）">
+            <span class="stat-icon">${cardChipSvg(c, 16)}</span>
+            <span class="stat-val">${disc}</span>
+            <span class="stat-lbl">折扣</span>
+          </div>
+          <div class="asset-stat stat-tok" title="手里一次性的圆形筹码">
+            <span class="stat-icon round-mini c-${c}"></span>
+            <span class="stat-val">${tok}</span>
+            <span class="stat-lbl">筹码</span>
+          </div>
+        </div>
+        <div class="asset-total ${totalPower === 0 ? 'empty' : ''}">总购买力 <b>${totalPower}</b></div>
       </div>
     `;
   }).join('');
@@ -429,6 +599,7 @@ function renderGame() {
       resSlots.push(renderCardHtml(card, me, {
         affordableHighlight: myTurn && game.phase === 'action',
         dataAttr: `data-reserved-card="${esc(card.id)}"`,
+        showStatus: true,
       }));
     } else {
       resSlots.push('<div class="res-empty">保留位</div>');
@@ -439,13 +610,14 @@ function renderGame() {
     <div class="my-info-col">
       <div class="my-head">
         <span class="my-name">${esc(me.name)}（我）</span>
-        <span class="score-badge">${crownSvg(14)} ${me.score} 分</span>
-        <span class="my-meta">发展卡 ${me.cardPoints} 分（${me.cardsCount} 张） · 贵族 ${me.noblePoints} 分（${me.nobles.length} 位） · 筹码 <strong>${me.tokenCount}/10</strong></span>
+        <span class="score-badge">${crownSvg(14)} ${me.score} / 15 分</span>
+        <span class="my-meta">卡牌分 <b>${me.cardPoints}</b>（${me.cardsCount}张） · 贵族分 <b>${me.noblePoints}</b>（${me.nobles.length}位） · 筹码上限 <b class="${me.tokenCount >= 9 ? 'warn-num' : ''}">${me.tokenCount}/10</b></span>
       </div>
       <div class="my-resources-row">${myGemBoxes}</div>
+      <div class="my-hover-tip">悬停任意发展卡，上方对应颜色资产会高亮并标出「够用 / 差几」</div>
     </div>
     <div class="my-reserved-col">
-      <span class="my-reserved-title">我的保留卡（${me.reserved.length}/3）· 点击可直接购买</span>
+      <span class="my-reserved-title">我的保留卡（${me.reserved.length}/3）· 点开购买</span>
       <div class="my-reserved-list">${resSlots.join('')}</div>
     </div>
   `;
@@ -553,7 +725,7 @@ function openCardModal(card, mode /* 'open' | 'reserved' | 'inspect' */, ownerNa
   $('card-modal-body').innerHTML = `
     <h3>${esc(title)}</h3>
     <div class="card-preview-wrap">
-      ${renderCardHtml(card, me, { affordableHighlight: false })}
+      ${renderCardHtml(card, me, { affordableHighlight: false, showStatus: true })}
       <div class="card-preview-info">
         <div class="pay-table">
           ${rows.join('') || '<div class="pay-row"><span>免费</span></div>'}
@@ -974,14 +1146,37 @@ function bindEvents() {
       if (state.game.deckCounts[lv] <= 0) return;
       const me = getMe();
       if (me.reserved.length >= 3) return showToast('最多同时保留 3 张发展卡', 'error');
-      const tip = state.game.bank.gold > 0 ? '并获得 1 枚黄金' : '（当前黄金已空）';
-      if (confirm(`从 ${lv} 级牌堆顶盲抽保留 1 张卡${tip}？`)) {
+      const tip = state.game.bank.gold > 0 ? '并获得 1 枚百搭黄金筹码' : '（当前黄金已空，无法拿金）';
+      $('card-modal-body').innerHTML = `
+        <h3>盲抽保留 · ${lv} 级牌堆</h3>
+        <p class="modal-desc">将从 <strong>${lv} 级</strong>牌堆顶暗抽 1 张卡保留到你的保留位，${tip}。<br/>盲抽卡只有你能看到正面，对手只知道等级。</p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close="card-modal">取消</button>
+          <button type="button" class="btn btn-emerald" id="modal-btn-blind-reserve">确认盲抽保留</button>
+        </div>
+      `;
+      openModal('card-modal');
+      $('modal-btn-blind-reserve').addEventListener('click', () => {
         sendAction({ type: 'reserve_deck', level: lv }, () => {
           state.selectedTokens = [];
+          closeModal('card-modal');
         });
-      }
+      });
     }
   });
+
+  // 悬停任意发展卡 → 联动高亮底部对应宝石资产与差额
+  const bindCardHover = (containerId) => {
+    const el = $(containerId);
+    el.addEventListener('mouseover', (e) => {
+      const cardEl = e.target.closest('[data-card-hover]');
+      if (!cardEl) return;
+      updateHoverAssetLink(findCardById(cardEl.dataset.cardHover));
+    });
+    el.addEventListener('mouseleave', () => updateHoverAssetLink(null));
+  };
+  bindCardHover('market-grid');
+  bindCardHover('my-dashboard');
 
   // 我的保留卡点击
   $('my-dashboard').addEventListener('click', (e) => {

@@ -27,7 +27,7 @@ export function gemSvg(color, size = 24) {
         <polygon points="8,5 16,12 24,5" fill="#ffffff" opacity="0.9"/>
         <polygon points="3,12 16,12 16,28" fill="#cbd5e1" opacity="0.55"/>
         <polygon points="16,12 29,12 16,28" fill="#94a3b8" opacity="0.4"/>
-        <polyline points="8,5 16,12 24,5 M3,12 29,12 M16,12 16,28" fill="none" stroke="#ffffff" stroke-width="0.9" opacity="0.8"/>
+        <path d="M8,5 L16,12 L24,5 M3,12 L29,12 M16,12 L16,28" fill="none" stroke="#ffffff" stroke-width="0.9" opacity="0.8"/>
       </svg>`;
     case 'blue': // 蓝宝石 - 八角祖母绿切工
       return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" class="gem-svg gem-blue" aria-hidden="true">

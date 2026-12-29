@@ -8,7 +8,8 @@ export function houseSvg(tier = 1, size = 54) {
         <polygon points="10,26 32,12 54,26" fill="#7c5634" stroke="#4a311a" stroke-width="2" stroke-linejoin="round"/>
         <rect x="27" y="34" width="10" height="14" rx="1" fill="#4a311a"/>
         <path d="M18 30 L24 30 L24 36 L18 36 Z" fill="#fef3c7" stroke="#5c3d22" stroke-width="1.4"/>
-        <path d="M40 16 L46 20 L40 24" fill="none" stroke="#d9b38c" stroke-width="1.5"/>
+        <line x1="38" y1="30" x2="45" y2="30" stroke="#5c3d22" stroke-width="1.5"/>
+        <line x1="38" y1="34" x2="45" y2="34" stroke="#5c3d22" stroke-width="1.5"/>
       </svg>`;
     case 2: // 房车 / 乡间木屋
       return `<svg width="${size}" height="${size}" viewBox="0 0 64 56" aria-hidden="true">

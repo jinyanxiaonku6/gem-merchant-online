@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/gameEngine.test.js"
+    "test": "node tests/gameEngine.test.js && node tests/forSaleEngine.test.js"
   },
   "engines": {
     "node": ">=20.0.0"

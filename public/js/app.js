@@ -1,10 +1,16 @@
 'use strict';
 
 import { GEM_COLORS, ALL_COLORS, GEM_META, gemSvg, crownSvg, cardChipSvg } from './icons.js';
+import { renderForSaleScreen } from './forSaleUI.js';
 import { sound } from './sound.js';
 
 const STORAGE_KEY = 'gem_merchant_session_v1';
 const NAME_KEY = 'gem_merchant_name_v1';
+
+const GAME_NAMES = {
+  'gem-merchant': '宝石商人',
+  'for-sale': '房地产大亨',
+};
 
 const state = {
   socket: null,
@@ -13,9 +19,11 @@ const state = {
   youId: null,
   token: null,
   game: null,
+  createGameType: 'gem-merchant',
   createMaxPlayers: 4,
-  selectedTokens: [], // 例如 ['white','blue','red'] 或 ['red','red']
+  selectedTokens: [],
   returnSelection: { white: 0, blue: 0, green: 0, red: 0, black: 0, gold: 0 },
+  fsCustomBid: 1,
   lastLogId: 0,
   lastTurnKey: '',
   bannerTimer: null,
@@ -45,7 +53,7 @@ function showBanner(msg) {
   el.textContent = msg;
   el.classList.remove('hidden');
   clearTimeout(state.bannerTimer);
-  state.bannerTimer = setTimeout(() => el.classList.add('hidden'), 3600);
+  state.bannerTimer = setTimeout(() => el.classList.add('hidden'), 3400);
 }
 
 function saveSession(code, token, name) {
@@ -73,12 +81,10 @@ function clearSession() {
 function calcPayment(player, card) {
   const pay = { white: 0, blue: 0, green: 0, red: 0, black: 0, gold: 0 };
   const missing = { white: 0, blue: 0, green: 0, red: 0, black: 0 };
-  const netCost = { white: 0, blue: 0, green: 0, red: 0, black: 0 };
   let goldNeeded = 0;
   let totalPayTokens = 0;
   for (const c of GEM_COLORS) {
     const net = Math.max(0, (card.cost[c] || 0) - (player.bonuses[c] || 0));
-    netCost[c] = net;
     const fromTokens = Math.min(player.tokens[c] || 0, net);
     pay[c] = fromTokens;
     totalPayTokens += fromTokens;
@@ -92,7 +98,7 @@ function calcPayment(player, card) {
   const shortfall = Math.max(0, goldNeeded - goldHave);
   const goldUsable = Math.min(goldNeeded, goldHave);
   const isFree = affordable && totalPayTokens === 0 && goldNeeded === 0;
-  return { affordable, pay, goldNeeded, shortfall, goldUsable, missing, netCost, isFree };
+  return { affordable, pay, goldNeeded, shortfall, goldUsable, missing, isFree };
 }
 
 function getMe() {
@@ -111,7 +117,8 @@ function isMyTurn() {
 function showScreen(name) {
   $('lobby-screen').classList.toggle('hidden', name !== 'lobby');
   $('waiting-screen').classList.toggle('hidden', name !== 'waiting');
-  $('game-screen').classList.toggle('hidden', name !== 'game');
+  $('game-screen').classList.toggle('hidden', name !== 'gem-merchant');
+  $('forsale-screen').classList.toggle('hidden', name !== 'for-sale');
 }
 
 function openModal(id) {
@@ -122,15 +129,31 @@ function closeModal(id) {
   $(id).classList.add('hidden');
 }
 
-// ==================== 渲染：大厅与等待厅 ====================
+function switchRuleTab(gameType) {
+  const target = gameType === 'for-sale' ? 'for-sale' : 'gem-merchant';
+  document.querySelectorAll('[data-rule-tab]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.ruleTab === target);
+  });
+  $('rules-gem-merchant').classList.toggle('hidden', target !== 'gem-merchant');
+  $('rules-for-sale').classList.toggle('hidden', target !== 'for-sale');
+}
+
+// ==================== 渲染：等待厅 ====================
 function renderWaiting() {
   const room = state.room;
   if (!room) return;
   const isHost = room.hostId === state.youId;
+  const gt = room.gameType || 'gem-merchant';
 
+  $('wait-game-badge').textContent = `当前游戏：${GAME_NAMES[gt] || gt}`;
   $('wait-room-code').textContent = room.code;
   $('host-controls').classList.toggle('hidden', !isHost);
   $('guest-wait-hint').classList.toggle('hidden', isHost);
+
+  document.querySelectorAll('[data-wait-game]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.waitGame === gt);
+    btn.disabled = !isHost;
+  });
 
   document.querySelectorAll('[data-wait-max]').forEach((btn) => {
     btn.classList.toggle('active', Number(btn.dataset.waitMax) === room.maxPlayers);
@@ -181,17 +204,16 @@ function renderWaiting() {
   seatsEl.innerHTML = html.join('');
 }
 
-// ==================== 渲染：游戏牌桌 ====================
+// ==================== 渲染：宝石商人（一屏紧凑版） ====================
 function findCardById(cardId) {
-  if (!state.game || !cardId) return null;
+  if (!state.game || !cardId || !state.game.board) return null;
   for (const lv of [1, 2, 3]) {
     const hit = state.game.board[lv].find((c) => c.id === cardId);
     if (hit) return hit;
   }
   const me = getMe();
-  if (me) {
-    const r = me.reserved.find((c) => c.id === cardId);
-    if (r) return r;
+  if (me && me.reserved) {
+    return me.reserved.find((c) => c.id === cardId) || null;
   }
   return null;
 }
@@ -204,7 +226,7 @@ function updateHoverAssetLink(card) {
     if (tag) tag.remove();
   });
   const me = getMe();
-  if (!card || !me) return;
+  if (!card || !me || !me.bonuses) return;
   const pay = calcPayment(me, card);
   boxes.forEach((box) => {
     const c = box.dataset.assetColor;
@@ -220,8 +242,7 @@ function updateHoverAssetLink(card) {
       }
       return;
     }
-    const cost = card.cost[c] || 0;
-    if (cost === 0) {
+    if ((card.cost[c] || 0) === 0) {
       box.classList.add('link-dim');
       return;
     }
@@ -229,7 +250,7 @@ function updateHoverAssetLink(card) {
     box.classList.add(miss > 0 ? 'link-miss' : 'link-ok');
     const tag = document.createElement('span');
     tag.className = `link-tag ${miss > 0 ? 'miss' : 'ok'}`;
-    tag.textContent = miss > 0 ? `差${miss}` : `够用`;
+    tag.textContent = miss > 0 ? `差${miss}` : '够用';
     box.appendChild(tag);
   });
 }
@@ -246,22 +267,19 @@ function renderCardHtml(card, viewer, { affordableHighlight = false, dataAttr = 
       const done = viewer && net === 0;
       const haveTok = viewer ? (viewer.tokens[c] || 0) : 0;
       const enoughHere = viewer && net <= haveTok;
-      const tip = `${GEM_META[c].name} 原价 ${raw}${discount > 0 ? `，方牌已减 ${Math.min(discount, raw)}，还需筹码 ${net}` : ''}${viewer ? `（你有筹码 ${haveTok}）` : ''}`;
-      if (done) {
-        return `<span class="cost-pip c-${c} discounted" title="${tip}">✓</span>`;
-      }
-      const cls = !viewer ? '' : (enoughHere ? 'have-enough' : 'need-more');
+      const tip = `${GEM_META[c].name} 原价 ${raw}${discount > 0 ? `，方牌已减 ${Math.min(discount, raw)}，实付 ${net}` : ''}${viewer ? `（你有筹码 ${haveTok}）` : ''}`;
+      if (done) return `<span class="cost-pip c-${c} discounted" title="${tip}">✓</span>`;
       const strike = discount > 0 ? `<em class="raw-strike">${raw}</em>` : '';
-      return `<span class="cost-pip c-${c} ${cls}" title="${tip}">${strike}${net}</span>`;
+      return `<span class="cost-pip c-${c} ${enoughHere ? 'have-enough' : 'need-more'}" title="${tip}">${strike}${net}</span>`;
     })
     .join('');
 
   let statusHtml = '';
   if (showStatus && viewer && pay) {
     if (pay.isFree) {
-      statusHtml = `<div class="card-status status-free">免费可购!</div>`;
+      statusHtml = '<div class="card-status status-free">免费可购!</div>';
     } else if (pay.affordable) {
-      const goldNote = pay.goldNeeded > 0 ? ` · 用${pay.goldNeeded}金` : '';
+      const goldNote = pay.goldNeeded > 0 ? `·用${pay.goldNeeded}金` : '';
       statusHtml = `<div class="card-status status-ok">${affordableHighlight ? '可购买' : '买得起'}${goldNote}</div>`;
     } else {
       const missChips = GEM_COLORS
@@ -277,7 +295,7 @@ function renderCardHtml(card, viewer, { affordableHighlight = false, dataAttr = 
     <div class="dev-card bonus-${card.bonus} ${afford ? 'affordable' : ''}" data-card-hover="${esc(card.id)}" ${dataAttr}>
       <div class="card-top">
         <span class="card-pts ${card.points === 0 ? 'zero' : ''}">${card.points || ''}</span>
-        <span class="card-bonus-badge" title="买下后永久获得 1 张${GEM_META[card.bonus].name}折扣">${gemSvg(card.bonus, 23)}</span>
+        <span class="card-bonus-badge">${gemSvg(card.bonus, 20)}</span>
       </div>
       <div class="card-costs">${costs}</div>
       ${statusHtml}
@@ -293,12 +311,11 @@ function renderNobleHtml(noble, viewer, clickable = false) {
       const have = viewer ? (viewer.bonuses[c] || 0) : 0;
       const need = noble.req[c];
       const met = have >= need;
-      const miss = Math.max(0, need - have);
-      missingTotal += miss;
+      missingTotal += Math.max(0, need - have);
       const pct = Math.min(100, Math.round((have / need) * 100));
       return `
-        <div class="noble-req-row ${met ? 'met' : ''}" title="${GEM_META[c].name}永久折扣卡：已有 ${have} 张 / 需要 ${need} 张">
-          <span class="noble-req-icon">${cardChipSvg(c, 15)}</span>
+        <div class="noble-req-row ${met ? 'met' : ''}" title="${GEM_META[c].name}方牌折扣：${have}/${need}">
+          <span class="noble-req-icon">${cardChipSvg(c, 13)}</span>
           <span class="noble-req-bar"><i style="width:${pct}%"></i></span>
           <span class="noble-req-num">${met ? '✓' : `${have}/${need}`}</span>
         </div>
@@ -307,59 +324,18 @@ function renderNobleHtml(noble, viewer, clickable = false) {
     .join('');
 
   const ready = Boolean(viewer && missingTotal === 0);
-  const stateLabel = clickable
-    ? '点击领取 (+3分)'
-    : ready
-      ? '已达标 · 回合末自动来访'
-      : `再买 ${missingTotal} 张对应色卡`;
+  const foot = clickable ? '点击领取 +3分' : (ready ? '已达标·自动来访' : `差 ${missingTotal} 张`);
 
   return `
     <div class="noble-tile ${ready ? 'ready' : ''} ${clickable ? 'clickable' : ''}" ${clickable ? `data-choose-noble="${esc(noble.id)}"` : ''}>
       <div class="noble-head">
         <span class="noble-name">${esc(noble.name)}</span>
-        <span class="noble-pts">${crownSvg(14)}+${noble.points}</span>
+        <span class="noble-pts">${crownSvg(12)}+${noble.points}</span>
       </div>
       <div class="noble-reqs">${reqs}</div>
-      <div class="noble-foot ${ready ? 'ready' : ''}">${stateLabel}</div>
+      <div class="noble-foot ${ready ? 'ready' : ''}">${foot}</div>
     </div>
   `;
-}
-
-function renderGuideBar(me) {
-  const tipEl = $('guide-tip');
-  if (!tipEl || !state.game || !me) return;
-  const myTurn = isMyTurn();
-  const activePlayer = state.game.players[state.game.currentPlayerIndex];
-
-  if (state.game.phase === 'finished') {
-    tipEl.innerHTML = '本局已结束，查看结算排行或由房主开启下一局。';
-    return;
-  }
-  if (!myTurn) {
-    tipEl.innerHTML = `等待 <strong>${esc(activePlayer ? activePlayer.name : '')}</strong> 行动…（你可以先悬停发展卡，看底部资产还差什么）`;
-    return;
-  }
-  if (state.game.phase === 'return_tokens') {
-    tipEl.innerHTML = `请退回 <strong>${state.game.pendingReturnCount}</strong> 枚多余筹码，保持不超过 10 枚上限。`;
-    return;
-  }
-  if (state.game.phase === 'choose_noble') {
-    tipEl.innerHTML = '恭喜！你同时满足多位贵族，请任选 <strong>1 位</strong>来访（+3 分）。';
-    return;
-  }
-
-  const allBuyCandidates = [
-    ...state.game.board[1],
-    ...state.game.board[2],
-    ...state.game.board[3],
-    ...me.reserved,
-  ];
-  const affordCount = allBuyCandidates.filter((c) => calcPayment(me, c).affordable).length;
-  if (affordCount > 0) {
-    tipEl.innerHTML = `轮到你啦！当前有 <strong>${affordCount} 张</strong>发展卡亮金框可直接购买（也可拿宝石或保留卡）。`;
-  } else {
-    tipEl.innerHTML = '轮到你啦！当前暂无买得起的卡，推荐先点下方 <strong>3 个不同色筹码</strong>（或堆 ≥ 4 拿 2 个同色）攒钱。';
-  }
 }
 
 function renderBankSummary(me) {
@@ -372,8 +348,9 @@ function renderBankSummary(me) {
   clearBtn.classList.toggle('hidden', picked.length === 0);
 
   if (!myTurn) {
-    sumEl.innerHTML = '等待当前玩家行动…';
+    sumEl.innerHTML = '等待当前玩家行动';
     confirmBtn.disabled = true;
+    confirmBtn.textContent = '确认拿取';
     return;
   }
 
@@ -381,9 +358,7 @@ function renderBankSummary(me) {
   const maxDiff = Math.min(3, availColorsCount);
 
   if (picked.length === 0) {
-    sumEl.innerHTML = availColorsCount === 0
-      ? '公共堆常规宝石已空，请购买或保留卡牌'
-      : `点击上方宝石拿取（选 <strong>${maxDiff}</strong> 种异色，或 2 枚同色且剩余 ≥ 4）`;
+    sumEl.innerHTML = availColorsCount === 0 ? '常规堆已空' : `选 ${maxDiff} 异色 或 双击拿 2 同色`;
     confirmBtn.disabled = true;
     confirmBtn.textContent = '确认拿取';
     return;
@@ -392,30 +367,28 @@ function renderBankSummary(me) {
   const isSamePair = picked.length === 2 && picked[0] === picked[1];
   const uniqueCount = new Set(picked).size;
   const namesText = isSamePair
-    ? `2 枚${GEM_META[picked[0]].name}`
-    : picked.map((c) => GEM_META[c].name).join('、');
+    ? `2枚${GEM_META[picked[0]].name}`
+    : picked.map((c) => GEM_META[c].short).join('/');
 
   const futureTotal = me.tokenCount + picked.length;
-  const excessNote = futureTotal > 10
-    ? ` <span class="warn">（完成后需退回 ${futureTotal - 10} 枚）</span>`
-    : '';
+  const excessNote = futureTotal > 10 ? ` <span class="warn">(需退${futureTotal - 10})</span>` : '';
 
   if (isSamePair) {
     sumEl.innerHTML = `已选：<strong>${namesText}</strong>${excessNote}`;
     confirmBtn.disabled = false;
-    confirmBtn.textContent = '确认拿取 (2同色)';
+    confirmBtn.textContent = '拿 2 同色';
   } else if (uniqueCount === picked.length && picked.length === maxDiff) {
     sumEl.innerHTML = `已选：<strong>${namesText}</strong>${excessNote}`;
     confirmBtn.disabled = false;
-    confirmBtn.textContent = `确认拿取 (${picked.length}异色)`;
+    confirmBtn.textContent = `拿 ${picked.length} 异色`;
   } else {
-    sumEl.innerHTML = `已选：<strong>${namesText}</strong>（请再选 ${maxDiff - picked.length} 种不同色，或双击同色拿 2 枚）`;
+    sumEl.innerHTML = `已选：<strong>${namesText}</strong>（还需选 ${maxDiff - picked.length} 色）`;
     confirmBtn.disabled = true;
     confirmBtn.textContent = '确认拿取';
   }
 }
 
-function renderGame() {
+function renderGemGame() {
   const game = state.game;
   const me = getMe();
   if (!game || !me) return;
@@ -432,18 +405,14 @@ function renderGame() {
   if (game.phase === 'finished') {
     turnEl.textContent = '对局已结束';
   } else if (myTurn) {
-    if (game.phase === 'return_tokens') {
-      turnEl.textContent = `请退回 ${game.pendingReturnCount} 枚多余筹码`;
-    } else if (game.phase === 'choose_noble') {
-      turnEl.textContent = '请选择 1 位来访贵族';
-    } else {
-      turnEl.textContent = '轮到你行动了（4 选 1）';
-    }
+    if (game.phase === 'return_tokens') turnEl.textContent = `请退回 ${game.pendingReturnCount} 枚多余筹码`;
+    else if (game.phase === 'choose_noble') turnEl.textContent = '请选择 1 位来访贵族';
+    else turnEl.textContent = '轮到你行动了（4 选 1）';
   } else {
     turnEl.textContent = `轮到 ${activePlayer ? activePlayer.name : ''} 行动`;
   }
 
-  // 对手栏（按座位环绕顺序从我下一位开始）
+  // 左侧竖栏对手
   const myIdx = game.players.findIndex((p) => p.id === state.youId);
   const opponents = [];
   for (let i = 1; i < game.players.length; i++) {
@@ -454,17 +423,15 @@ function renderGame() {
     const roomMember = state.room.members.find((m) => m.id === p.id);
     const offTag = roomMember && !roomMember.isAI && !roomMember.connected ? '<span class="badge off">离线</span>' : '';
     const resHtml = GEM_COLORS.map((c) => `
-      <span class="mini-resource" title="${GEM_META[c].name}：永久折扣 ${p.bonuses[c]} / 筹码 ${p.tokens[c]}">
-        ${gemSvg(c, 13)}
+      <span class="mini-resource" title="${GEM_META[c].name}：折扣 ${p.bonuses[c]} / 筹码 ${p.tokens[c]}">
+        ${gemSvg(c, 12)}
         <span class="disc">${p.bonuses[c]}</span>/<span class="tok">${p.tokens[c]}</span>
       </span>
-    `).join('') + (p.tokens.gold > 0 ? `<span class="mini-resource">${gemSvg('gold', 13)}<span class="tok">${p.tokens.gold}</span></span>` : '');
+    `).join('') + (p.tokens.gold > 0 ? `<span class="mini-resource">${gemSvg('gold', 12)}<span class="tok">${p.tokens.gold}</span></span>` : '');
 
     const reservedPills = p.reserved.map((r) => {
-      if (r.hidden) {
-        return `<span class="res-dot lv${r.level} blind" title="对手盲抽的 ${r.level} 级保留卡">?·${r.level}</span>`;
-      }
-      return `<span class="res-dot lv${r.level}" data-inspect-opp="${esc(p.id)}" data-card-id="${esc(r.id)}" title="点击查看对手公开保留的 ${r.level} 级卡">${r.level}级</span>`;
+      if (r.hidden) return `<span class="res-dot lv${r.level} blind">?·${r.level}</span>`;
+      return `<span class="res-dot lv${r.level}" data-inspect-opp="${esc(p.id)}" data-card-id="${esc(r.id)}">${r.level}级</span>`;
     }).join('');
 
     return `
@@ -475,24 +442,23 @@ function renderGame() {
             ${p.isAI ? '<span class="badge ai">AI</span>' : ''}
             ${offTag}
           </div>
-          <span class="score-badge">${crownSvg(13)}${p.score}</span>
+          <span class="score-badge">${crownSvg(12)}${p.score}</span>
         </div>
         <div class="opp-stats">${resHtml}</div>
         <div class="opp-foot">
-          <span>筹码 ${p.tokenCount}/10 · 牌 ${p.cardsCount} · 贵 ${p.nobles.length}</span>
-          <div class="opp-reserved-pills">${reservedPills || '<span>无保留</span>'}</div>
+          <span>筹 ${p.tokenCount}/10 · 牌 ${p.cardsCount} · 贵 ${p.nobles.length}</span>
+          <div class="opp-reserved-pills">${reservedPills || '<span>无留牌</span>'}</div>
         </div>
       </div>
     `;
   }).join('');
 
-  // 贵族区 & 回合新手引导条
-  renderGuideBar(me);
+  // 贵族横排
   $('nobles-list').innerHTML = game.nobles.length > 0
     ? game.nobles.map((n) => renderNobleHtml(n, me, false)).join('')
-    : '<span style="font-size:12px;color:var(--text-muted)">场上贵族已被全部迎回</span>';
+    : '<span style="font-size:12px;color:var(--text-muted)">贵族已全部被迎回</span>';
 
-  // 发展卡 3 行（Lv3 在最上）
+  // 3 行发展卡
   const romanMap = { 1: 'I', 2: 'II', 3: 'III' };
   $('market-grid').innerHTML = [3, 2, 1].map((lv) => {
     const deckCount = game.deckCounts[lv];
@@ -513,15 +479,15 @@ function renderGame() {
       <div class="market-row">
         <div class="deck-slot lv${lv} ${deckCount === 0 ? 'empty' : ''}" data-deck-level="${lv}">
           <span class="deck-roman">${romanMap[lv]}</span>
-          <span class="deck-count">余 ${deckCount} 张</span>
-          <span class="deck-hint">${deckCount > 0 ? '盲抽保留' : '已抽空'}</span>
+          <span class="deck-count">余 ${deckCount}</span>
+          <span class="deck-hint">${deckCount > 0 ? '盲抽保留' : '已空'}</span>
         </div>
         ${cells.join('')}
       </div>
     `;
   }).join('');
 
-  // 宝石银行（带上“我已有 X”直觉提示）
+  // 宝石银行
   const countsMap = {};
   for (const c of state.selectedTokens) countsMap[c] = (countsMap[c] || 0) + 1;
   $('bank-tokens').innerHTML = ALL_COLORS.map((c) => {
@@ -532,37 +498,45 @@ function renderGame() {
     const disabled = isGold || !myTurn || game.phase !== 'action' || count === 0;
     return `
       <div class="bank-token-wrap">
-        <button type="button" class="token-btn t-${c} ${pickedN > 0 ? 'selected' : ''}" data-bank-gem="${c}" ${disabled ? 'disabled' : ''} title="${GEM_META[c].name}：公共堆剩 ${count} 枚 · 你已有 ${mineCount} 枚">
+        <button type="button" class="token-btn t-${c} ${pickedN > 0 ? 'selected' : ''}" data-bank-gem="${c}" ${disabled ? 'disabled' : ''} title="${GEM_META[c].name}：剩 ${count} · 我有 ${mineCount}">
           ${pickedN > 0 ? `<span class="token-pick-badge">+${pickedN}</span>` : ''}
-          ${gemSvg(c, 26)}
-          <span class="token-label">${GEM_META[c].name}</span>
+          ${gemSvg(c, 22)}
+          <span class="token-label">${GEM_META[c].short}</span>
           <span class="token-count-pill">${count}</span>
         </button>
-        <span class="token-mine-sub">我有 <b>${mineCount}</b></span>
+        <span class="token-mine-sub">我有<b>${mineCount}</b></span>
       </div>
     `;
   }).join('');
+
+  // 简洁引导
+  const guideEl = $('guide-tip');
+  if (myTurn && game.phase === 'action') {
+    const affordCount = [...game.board[1], ...game.board[2], ...game.board[3], ...me.reserved]
+      .filter((c) => calcPayment(me, c).affordable).length;
+    guideEl.innerHTML = affordCount > 0
+      ? `亮金框 <strong>${affordCount} 张</strong>可购，或拿宝石`
+      : '先点左方筹码拿宝石（3异色 / 2同色堆≥4）';
+  } else {
+    guideEl.innerHTML = '悬停卡牌可在底部看「够用 / 差几」';
+  }
   renderBankSummary(me);
 
-  // 我的控制台（超大清晰数字 + 与发展卡同色系对应 + 筹码/方牌折扣严格区分）
+  // 底部紧凑大字号资产栏
   const myDash = $('my-dashboard');
   myDash.classList.toggle('my-turn', myTurn);
   const myGemBoxes = ALL_COLORS.map((c) => {
     if (c === 'gold') {
       return `
-        <div class="my-gem-box asset-gold" data-asset-color="gold" title="黄金是万能筹码，买卡差什么颜色自动抵扣">
-          <div class="asset-head">
-            ${gemSvg('gold', 20)}
-            <span>黄金 · 百搭</span>
-          </div>
+        <div class="my-gem-box asset-gold" data-asset-color="gold">
+          <div class="asset-head">${gemSvg('gold', 16)}<span>黄金</span></div>
           <div class="asset-nums single">
             <div class="asset-stat stat-tok">
-              <span class="stat-icon round-mini"></span>
               <span class="stat-val">${me.tokens.gold}</span>
-              <span class="stat-lbl">万能筹码</span>
+              <span class="stat-lbl">百搭筹码</span>
             </div>
           </div>
-          <div class="asset-total">缺任意色均可抵 <b>${me.tokens.gold}</b></div>
+          <div class="asset-total">可顶任意色</div>
         </div>
       `;
     }
@@ -570,24 +544,19 @@ function renderGame() {
     const tok = me.tokens[c] || 0;
     const totalPower = disc + tok;
     return `
-      <div class="my-gem-box asset-${c}" data-asset-color="${c}" title="${GEM_META[c].name}：方牌永久折扣 ${disc} + 圆形筹码 ${tok} = 当前可抵 ${totalPower}">
-        <div class="asset-head">
-          ${gemSvg(c, 20)}
-          <span>${GEM_META[c].name}</span>
-        </div>
+      <div class="my-gem-box asset-${c}" data-asset-color="${c}">
+        <div class="asset-head">${gemSvg(c, 16)}<span>${GEM_META[c].name}</span></div>
         <div class="asset-nums">
-          <div class="asset-stat stat-disc" title="已买发展卡提供的永久折扣（也用于凑贵族）">
-            <span class="stat-icon">${cardChipSvg(c, 16)}</span>
+          <div class="asset-stat stat-disc" title="已买卡永久折扣（算贵族）">
             <span class="stat-val">${disc}</span>
-            <span class="stat-lbl">折扣</span>
+            <span class="stat-lbl">${cardChipSvg(c, 10)} 折扣</span>
           </div>
-          <div class="asset-stat stat-tok" title="手里一次性的圆形筹码">
-            <span class="stat-icon round-mini c-${c}"></span>
+          <div class="asset-stat stat-tok" title="手里圆形筹码">
             <span class="stat-val">${tok}</span>
-            <span class="stat-lbl">筹码</span>
+            <span class="stat-lbl"><i class="round-mini c-${c}"></i> 筹码</span>
           </div>
         </div>
-        <div class="asset-total ${totalPower === 0 ? 'empty' : ''}">总购买力 <b>${totalPower}</b></div>
+        <div class="asset-total ${totalPower === 0 ? 'empty' : ''}">可付 <b>${totalPower}</b></div>
       </div>
     `;
   }).join('');
@@ -602,7 +571,7 @@ function renderGame() {
         showStatus: true,
       }));
     } else {
-      resSlots.push('<div class="res-empty">保留位</div>');
+      resSlots.push('<div class="res-empty">留牌位</div>');
     }
   }
 
@@ -610,19 +579,18 @@ function renderGame() {
     <div class="my-info-col">
       <div class="my-head">
         <span class="my-name">${esc(me.name)}（我）</span>
-        <span class="score-badge">${crownSvg(14)} ${me.score} / 15 分</span>
-        <span class="my-meta">卡牌分 <b>${me.cardPoints}</b>（${me.cardsCount}张） · 贵族分 <b>${me.noblePoints}</b>（${me.nobles.length}位） · 筹码上限 <b class="${me.tokenCount >= 9 ? 'warn-num' : ''}">${me.tokenCount}/10</b></span>
+        <span class="score-badge">${crownSvg(12)} ${me.score}/15 分</span>
+        <span class="my-meta">牌 <b>${me.cardPoints}</b>分(${me.cardsCount}) · 贵 <b>${me.noblePoints}</b>分(${me.nobles.length}) · 筹码 <b class="${me.tokenCount >= 9 ? 'warn-num' : ''}">${me.tokenCount}/10</b></span>
       </div>
       <div class="my-resources-row">${myGemBoxes}</div>
-      <div class="my-hover-tip">悬停任意发展卡，上方对应颜色资产会高亮并标出「够用 / 差几」</div>
     </div>
     <div class="my-reserved-col">
-      <span class="my-reserved-title">我的保留卡（${me.reserved.length}/3）· 点开购买</span>
+      <span class="my-reserved-title">保留卡（${me.reserved.length}/3）</span>
       <div class="my-reserved-list">${resSlots.join('')}</div>
     </div>
   `;
 
-  // 战报日志
+  // 战报
   $('log-list').innerHTML = game.log.slice().reverse().map((item) => `
     <div class="log-item ${esc(item.type)}">
       <span class="log-turn">${item.turn > 0 ? `#${item.turn}` : '开局'}</span>
@@ -630,53 +598,16 @@ function renderGame() {
     </div>
   `).join('');
 
-  // 音效与顶部公告触发
-  const latest = game.lastAction;
-  if (latest && latest.id !== state.lastLogId) {
-    state.lastLogId = latest.id;
-    if (latest.type === 'noble') {
-      sound.noble();
-      showBanner(latest.text);
-    } else if (latest.type === 'final') {
-      sound.yourTurn();
-      showBanner(latest.text);
-    } else if (latest.type === 'buy') {
-      sound.buy();
-    } else if (latest.type === 'reserve') {
-      sound.reserve();
-    } else if (latest.type === 'take') {
-      sound.chip();
-    }
-  }
+  // 阶段必选弹窗
+  if (myTurn && game.phase === 'return_tokens') openReturnModal();
+  else closeModal('return-modal');
 
-  const turnKey = `${game.turnNumber}-${game.phase}-${game.currentPlayerId}`;
-  if (myTurn && game.phase === 'action' && state.lastTurnKey !== turnKey) {
-    sound.yourTurn();
-  }
-  state.lastTurnKey = turnKey;
-
-  // 自动弹出必选阶段弹窗
-  if (myTurn && game.phase === 'return_tokens') {
-    openReturnModal();
-  } else {
-    closeModal('return-modal');
-  }
-
-  if (myTurn && game.phase === 'choose_noble') {
-    openNobleModal();
-  } else {
-    closeModal('noble-modal');
-  }
-
-  if (game.phase === 'finished') {
-    openResultModal();
-  } else {
-    closeModal('result-modal');
-  }
+  if (myTurn && game.phase === 'choose_noble') openNobleModal();
+  else closeModal('noble-modal');
 }
 
-// ==================== 弹窗逻辑 ====================
-function openCardModal(card, mode /* 'open' | 'reserved' | 'inspect' */, ownerName = '') {
+// ==================== 宝石商人弹窗 ====================
+function openCardModal(card, mode, ownerName = '') {
   const me = getMe();
   const pay = calcPayment(me, card);
   const myTurn = isMyTurn() && state.game.phase === 'action';
@@ -691,9 +622,7 @@ function openCardModal(card, mode /* 'open' | 'reserved' | 'inspect' */, ownerNa
     return `
       <div class="pay-row">
         <span class="lhs">${gemSvg(c, 16)} ${GEM_META[c].name} 原价 ${cost}</span>
-        <span class="rhs ${shortHere === 0 ? 'ok' : 'gold'}">
-          ${disc > 0 ? `减${Math.min(disc, cost)} · ` : ''}实付筹码 ${tokPay}${shortHere > 0 ? `（缺${shortHere}用金）` : ''}
-        </span>
+        <span class="rhs ${shortHere === 0 ? 'ok' : 'gold'}">${disc > 0 ? `减${Math.min(disc, cost)} · ` : ''}付筹码 ${tokPay}${shortHere > 0 ? `（缺${shortHere}用金）` : ''}</span>
       </div>
     `;
   });
@@ -709,17 +638,17 @@ function openCardModal(card, mode /* 'open' | 'reserved' | 'inspect' */, ownerNa
 
   const canReserve = mode === 'open' && myTurn && me.reserved.length < 3;
   const canBuy = !isInspect && myTurn && pay.affordable;
-  const goldHint = state.game.bank.gold > 0 ? '保留 +1 黄金' : '保留（黄金已空）';
+  const goldHint = state.game.bank.gold > 0 ? '保留 +1 黄金' : '保留（无金）';
 
   const title = isInspect
-    ? `${ownerName} 公开保留的发展卡`
+    ? `${ownerName} 公开保留的卡`
     : `${card.level} 级 · ${GEM_META[card.bonus].name}发展卡${card.points > 0 ? `（${card.points} 分）` : ''}`;
 
   const actionsHtml = isInspect
     ? `<button type="button" class="btn btn-outline" data-close="card-modal">知道了</button>`
     : `
-      ${mode === 'open' ? `<button type="button" class="btn btn-emerald" id="modal-btn-reserve" ${canReserve ? '' : 'disabled'}>${me.reserved.length >= 3 ? '保留已满 (3/3)' : goldHint}</button>` : ''}
-      <button type="button" class="btn btn-gold" id="modal-btn-buy" ${canBuy ? '' : 'disabled'}>${pay.affordable ? '立即购买' : `筹码不足（差 ${pay.shortfall} 金）`}</button>
+      ${mode === 'open' ? `<button type="button" class="btn btn-emerald" id="modal-btn-reserve" ${canReserve ? '' : 'disabled'}>${me.reserved.length >= 3 ? '保留已满(3/3)' : goldHint}</button>` : ''}
+      <button type="button" class="btn btn-gold" id="modal-btn-buy" ${canBuy ? '' : 'disabled'}>${pay.affordable ? '立即购买' : `筹码不足（差${pay.shortfall}金）`}</button>
     `;
 
   $('card-modal-body').innerHTML = `
@@ -727,9 +656,7 @@ function openCardModal(card, mode /* 'open' | 'reserved' | 'inspect' */, ownerNa
     <div class="card-preview-wrap">
       ${renderCardHtml(card, me, { affordableHighlight: false, showStatus: true })}
       <div class="card-preview-info">
-        <div class="pay-table">
-          ${rows.join('') || '<div class="pay-row"><span>免费</span></div>'}
-        </div>
+        <div class="pay-table">${rows.join('') || '<div class="pay-row"><span>免费</span></div>'}</div>
         ${!myTurn && !isInspect ? '<p style="font-size:12px;color:var(--text-muted)">当前非你的回合，仅可预览费用。</p>' : ''}
         <div class="modal-actions" style="margin-top:4px">${actionsHtml}</div>
       </div>
@@ -741,8 +668,7 @@ function openCardModal(card, mode /* 'open' | 'reserved' | 'inspect' */, ownerNa
   const buyBtn = $('modal-btn-buy');
   if (buyBtn) {
     buyBtn.addEventListener('click', () => {
-      const actionType = mode === 'reserved' ? 'buy_reserved' : 'buy_open';
-      sendAction({ type: actionType, cardId: card.id }, () => {
+      sendAction({ type: mode === 'reserved' ? 'buy_reserved' : 'buy_open', cardId: card.id }, () => {
         state.selectedTokens = [];
         closeModal('card-modal');
       });
@@ -762,7 +688,6 @@ function openCardModal(card, mode /* 'open' | 'reserved' | 'inspect' */, ownerNa
 function openReturnModal() {
   const me = getMe();
   const need = state.game.pendingReturnCount;
-  // 若当前已选总额大于 need 或超过持有量，则重置
   const curSum = ALL_COLORS.reduce((s, c) => s + state.returnSelection[c], 0);
   const invalid = ALL_COLORS.some((c) => state.returnSelection[c] > me.tokens[c]);
   if (curSum > need || invalid) {
@@ -776,7 +701,6 @@ function renderReturnModalBody() {
   const me = getMe();
   const need = state.game.pendingReturnCount;
   const chosen = ALL_COLORS.reduce((s, c) => s + state.returnSelection[c], 0);
-
   $('return-modal-desc').innerHTML = `你当前持有 <strong>${me.tokenCount}</strong> 枚筹码，须刚好退回 <strong>${need}</strong> 枚（已选 <strong>${chosen}/${need}</strong>）。`;
 
   $('return-grid').innerHTML = ALL_COLORS.filter((c) => me.tokens[c] > 0).map((c) => {
@@ -808,49 +732,88 @@ function openNobleModal() {
 
 function openResultModal() {
   const game = state.game;
+  const gt = state.room ? state.room.gameType : 'gem-merchant';
   const winnerNames = game.winners.map((w) => w.name).join('、');
   const iWon = game.winners.some((w) => w.id === state.youId);
-  $('result-title').textContent = iWon ? `恭喜你获胜！` : `${winnerNames} 获胜！`;
+  $('result-title').textContent = iWon ? '恭喜你获胜！' : `${winnerNames} 获胜！`;
 
-  $('result-rankings').innerHTML = game.rankings.map((r) => `
-    <div class="rank-row ${r.rank === 1 ? 'winner' : ''}">
-      <div class="rank-num">#${r.rank}</div>
-      <div>
-        <div class="rank-name">${esc(r.name)} ${r.id === state.youId ? '<span class="badge">我</span>' : ''} ${r.isAI ? '<span class="badge ai">AI</span>' : ''}</div>
-        <div class="rank-sub">发展卡 ${r.cardPoints} 分（共 ${r.cardsCount} 张） · 贵族 ${r.noblePoints} 分（${r.noblesCount} 位）</div>
+  if (gt === 'for-sale') {
+    $('result-rankings').innerHTML = game.rankings.map((r) => `
+      <div class="rank-row ${r.rank === 1 ? 'winner' : ''}">
+        <div class="rank-num">#${r.rank}</div>
+        <div>
+          <div class="rank-name">${esc(r.name)} ${r.id === state.youId ? '<span class="badge">我</span>' : ''} ${r.isAI ? '<span class="badge ai">AI</span>' : ''}</div>
+          <div class="rank-sub">剩余现金 $${r.cash}k · 卖房支票 $${r.checksTotal}k</div>
+        </div>
+        <div class="rank-score">$${r.total}k</div>
       </div>
-      <div class="rank-score">${r.score} 分</div>
-    </div>
-  `).join('');
+    `).join('');
+  } else {
+    $('result-rankings').innerHTML = game.rankings.map((r) => `
+      <div class="rank-row ${r.rank === 1 ? 'winner' : ''}">
+        <div class="rank-num">#${r.rank}</div>
+        <div>
+          <div class="rank-name">${esc(r.name)} ${r.id === state.youId ? '<span class="badge">我</span>' : ''} ${r.isAI ? '<span class="badge ai">AI</span>' : ''}</div>
+          <div class="rank-sub">发展卡 ${r.cardPoints} 分（共 ${r.cardsCount} 张） · 贵族 ${r.noblePoints} 分（${r.noblesCount} 位）</div>
+        </div>
+        <div class="rank-score">${r.score} 分</div>
+      </div>
+    `).join('');
+  }
 
   const isHost = state.room && state.room.hostId === state.youId;
   $('result-actions').innerHTML = isHost
     ? `
-      <button type="button" class="btn btn-outline" id="btn-back-lobby">返回房间调人</button>
+      <button type="button" class="btn btn-outline" id="btn-back-lobby">返回房间换游戏</button>
       <button type="button" class="btn btn-gold" id="btn-rematch">再来一局</button>
     `
-    : `<span style="color:var(--text-muted);font-size:13px">等待房主发起再来一局…</span>`;
+    : '<span style="color:var(--text-muted);font-size:13px">等待房主发起再来一局…</span>';
 
   const rematchBtn = $('btn-rematch');
   if (rematchBtn) {
     rematchBtn.addEventListener('click', () => {
-      state.socket.emit('game:rematch', {}, (res) => {
-        if (!res.ok) showToast(res.error, 'error');
-      });
+      state.socket.emit('game:rematch', {}, (res) => { if (!res.ok) showToast(res.error, 'error'); });
     });
   }
   const backBtn = $('btn-back-lobby');
   if (backBtn) {
     backBtn.addEventListener('click', () => {
-      state.socket.emit('game:backToLobby', {}, (res) => {
-        if (!res.ok) showToast(res.error, 'error');
-      });
+      state.socket.emit('game:backToLobby', {}, (res) => { if (!res.ok) showToast(res.error, 'error'); });
     });
   }
   openModal('result-modal');
 }
 
-// ==================== 网络动作 ====================
+// ==================== 音效与提示 ====================
+function handleSoundEffects() {
+  const game = state.game;
+  if (!game) return;
+  const latest = game.lastAction;
+  if (latest && latest.id !== state.lastLogId) {
+    state.lastLogId = latest.id;
+    if (latest.type === 'noble' || latest.type === 'win_prop' || latest.type === 'sell_reveal') {
+      sound.noble();
+      if (latest.type === 'noble' || latest.type === 'win_prop') showBanner(latest.text);
+    } else if (latest.type === 'final') {
+      sound.yourTurn();
+      showBanner(latest.text);
+    } else if (latest.type === 'buy') {
+      sound.buy();
+    } else if (latest.type === 'reserve' || latest.type === 'sell_pick') {
+      sound.reserve();
+    } else if (latest.type === 'take' || latest.type === 'bid' || latest.type === 'pass') {
+      sound.chip();
+    }
+  }
+
+  const turnKey = `${game.round}-${game.phase}-${game.currentPlayerId}`;
+  if (isMyTurn() && (game.phase === 'action' || game.phase === 'bidding') && state.lastTurnKey !== turnKey) {
+    sound.yourTurn();
+  }
+  state.lastTurnKey = turnKey;
+}
+
+// ==================== 网络通信 ====================
 function sendAction(action, onOk) {
   if (!state.socket || !state.connected) {
     showToast('当前连接断开，正在重连…', 'error');
@@ -875,22 +838,40 @@ function handleRoomUpdate(payload) {
     state.lastLogId = 0;
     state.lastTurnKey = '';
     state.selectedTokens = [];
+    state.fsCustomBid = 1;
     closeModal('result-modal');
     closeModal('return-modal');
     closeModal('noble-modal');
     closeModal('card-modal');
     showScreen('waiting');
     renderWaiting();
+    return;
+  }
+
+  const gt = state.room.gameType || 'gem-merchant';
+  showScreen(gt);
+  if (gt === 'for-sale') {
+    renderForSaleScreen({
+      room: state.room,
+      game: state.game,
+      youId: state.youId,
+      customBid: state.fsCustomBid,
+      onCustomBidChange: (v) => { state.fsCustomBid = v; },
+    });
   } else {
-    showScreen('game');
-    renderGame();
+    renderGemGame();
+  }
+  handleSoundEffects();
+
+  if (state.game.phase === 'finished') {
+    openResultModal();
+  } else {
+    closeModal('result-modal');
   }
 }
 
 function initSocket() {
-  const socket = io({
-    transports: ['websocket', 'polling'],
-  });
+  const socket = io({ transports: ['websocket', 'polling'] });
   state.socket = socket;
 
   const setConn = (ok, text) => {
@@ -901,7 +882,6 @@ function initSocket() {
 
   socket.on('connect', () => {
     setConn(true, '已连接服务器');
-    // 自动重连上次房间（若 URL 未显式带其他房间号）
     const saved = loadSession();
     const params = new URLSearchParams(window.location.search);
     const urlRoom = (params.get('room') || '').toUpperCase();
@@ -921,12 +901,8 @@ function initSocket() {
     }
   });
 
-  socket.on('disconnect', () => {
-    setConn(false, '连接中断，重连中…');
-  });
-
+  socket.on('disconnect', () => setConn(false, '连接中断，重连中…'));
   socket.on('room:update', handleRoomUpdate);
-
   socket.on('room:kicked', (payload = {}) => {
     clearSession();
     state.room = null;
@@ -938,20 +914,25 @@ function initSocket() {
 
 // ==================== 事件绑定 ====================
 function bindEvents() {
-  // 大厅品牌宝石图标
-  $('lobby-brand-gems').innerHTML = ALL_COLORS.map((c) => gemSvg(c, 30)).join('');
+  $('lobby-brand-gems').innerHTML = ALL_COLORS.map((c) => gemSvg(c, 28)).join('');
 
-  // 读取历史昵称和邀请房间号
   try {
     const savedName = localStorage.getItem(NAME_KEY);
     if (savedName) $('player-name').value = savedName;
   } catch {}
   const urlRoom = new URLSearchParams(window.location.search).get('room');
-  if (urlRoom) {
-    $('join-code').value = urlRoom.toUpperCase();
-  }
+  if (urlRoom) $('join-code').value = urlRoom.toUpperCase();
 
-  // 创建房间人数选择
+  // 大厅选择游戏与人数
+  $('create-game-group').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-game-type]');
+    if (!btn) return;
+    state.createGameType = btn.dataset.gameType;
+    $('create-game-group').querySelectorAll('.game-pick-btn').forEach((b) => {
+      b.classList.toggle('active', b === btn);
+    });
+  });
+
   $('create-count-group').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-count]');
     if (!btn) return;
@@ -961,19 +942,21 @@ function bindEvents() {
     });
   });
 
-  // 创建房间
   $('btn-create-room').addEventListener('click', () => {
     const name = $('player-name').value.trim();
-    state.socket.emit('room:create', { name, maxPlayers: state.createMaxPlayers }, (res) => {
+    state.socket.emit('room:create', {
+      name,
+      maxPlayers: state.createMaxPlayers,
+      gameType: state.createGameType,
+    }, (res) => {
       if (!res || !res.ok) return showToast((res && res.error) || '创建失败', 'error');
       state.token = res.token;
       saveSession(res.code, res.token, name);
       history.replaceState(null, '', `?room=${res.code}`);
-      showToast(`房间 ${res.code} 创建成功`, 'success');
+      showToast(`已创建「${GAME_NAMES[res.gameType]}」房间 ${res.code}`, 'success');
     });
   });
 
-  // 加入房间
   const doJoin = () => {
     const name = $('player-name').value.trim();
     const code = $('join-code').value.trim().toUpperCase();
@@ -989,29 +972,26 @@ function bindEvents() {
     });
   };
   $('btn-join-room').addEventListener('click', doJoin);
-  $('join-code').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') doJoin();
-  });
+  $('join-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
 
-  // 等待厅按钮
+  // 等待厅交互
   $('btn-copy-code').addEventListener('click', async () => {
     if (!state.room) return;
-    try {
-      await navigator.clipboard.writeText(state.room.code);
-      showToast(`已复制房间码：${state.room.code}`, 'success');
-    } catch {
-      showToast(`房间码：${state.room.code}`);
-    }
+    try { await navigator.clipboard.writeText(state.room.code); showToast(`已复制房间码：${state.room.code}`, 'success'); }
+    catch { showToast(`房间码：${state.room.code}`); }
   });
   $('btn-copy-link').addEventListener('click', async () => {
     if (!state.room) return;
     const url = `${window.location.origin}/?room=${state.room.code}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      showToast('已复制邀请链接，发给好友即可直接加入', 'success');
-    } catch {
-      showToast(url);
-    }
+    try { await navigator.clipboard.writeText(url); showToast('已复制邀请链接，发给好友即可直接加入', 'success'); }
+    catch { showToast(url); }
+  });
+  document.querySelectorAll('[data-wait-game]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.socket.emit('room:setGameType', { gameType: btn.dataset.waitGame }, (res) => {
+        if (!res.ok) showToast(res.error, 'error');
+      });
+    });
   });
   document.querySelectorAll('[data-wait-max]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1021,14 +1001,10 @@ function bindEvents() {
     });
   });
   $('btn-add-ai').addEventListener('click', () => {
-    state.socket.emit('room:addAI', {}, (res) => {
-      if (!res.ok) showToast(res.error, 'error');
-    });
+    state.socket.emit('room:addAI', {}, (res) => { if (!res.ok) showToast(res.error, 'error'); });
   });
   $('btn-start-game').addEventListener('click', () => {
-    state.socket.emit('game:start', {}, (res) => {
-      if (!res.ok) showToast(res.error, 'error');
-    });
+    state.socket.emit('game:start', {}, (res) => { if (!res.ok) showToast(res.error, 'error'); });
   });
   $('waiting-seats').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-kick]');
@@ -1049,107 +1025,102 @@ function bindEvents() {
     });
   };
   $('btn-leave-room').addEventListener('click', leaveRoom);
-  $('btn-game-leave').addEventListener('click', () => {
-    if (confirm('确认退出当前房间？')) leaveRoom();
-  });
 
-  // 顶栏工具按钮
-  $('btn-lobby-rules').addEventListener('click', () => openModal('rules-modal'));
-  $('btn-game-rules').addEventListener('click', () => openModal('rules-modal'));
-  $('btn-toggle-log').addEventListener('click', () => $('log-drawer').classList.toggle('hidden'));
-  $('btn-close-log').addEventListener('click', () => $('log-drawer').classList.add('hidden'));
-  $('btn-toggle-sound').addEventListener('click', () => {
-    sound.enabled = !sound.enabled;
-    $('btn-toggle-sound').textContent = sound.enabled ? '音效开' : '音效关';
-  });
-
-  // 弹窗关闭委托
+  // 共用顶栏按钮委托
   document.body.addEventListener('click', (e) => {
     const closeId = e.target.dataset && e.target.dataset.close;
     if (closeId) closeModal(closeId);
+
+    if (e.target.closest('[data-open-log]')) $('log-drawer').classList.toggle('hidden');
+    const ruleBtn = e.target.closest('[data-open-rules]');
+    if (ruleBtn) {
+      switchRuleTab(ruleBtn.dataset.openRules);
+      openModal('rules-modal');
+    }
+    const ruleTab = e.target.closest('[data-rule-tab]');
+    if (ruleTab) switchRuleTab(ruleTab.dataset.ruleTab);
+
+    if (e.target.closest('[data-toggle-sound]')) {
+      sound.enabled = !sound.enabled;
+      document.querySelectorAll('.sound-toggle-btn').forEach((b) => {
+        b.textContent = sound.enabled ? '音效开' : '音效关';
+      });
+    }
+    if (e.target.closest('[data-leave-ingame]')) {
+      if (confirm('确认退出当前房间？')) leaveRoom();
+    }
   });
 
-  // 公共宝石点击选筹码
+  $('btn-lobby-rules').addEventListener('click', () => {
+    switchRuleTab(state.createGameType);
+    openModal('rules-modal');
+  });
+  $('btn-close-log').addEventListener('click', () => $('log-drawer').classList.add('hidden'));
+
+  // 宝石商人事件
   $('bank-tokens').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-bank-gem]');
     if (!btn || btn.disabled) return;
     const color = btn.dataset.bankGem;
     if (!GEM_COLORS.includes(color)) return;
-    const me = getMe();
     const picked = state.selectedTokens;
     const avail = state.game.bank[color] || 0;
     const countOfColor = picked.filter((c) => c === color).length;
 
     sound.chip();
     if (picked.length === 1 && picked[0] === color) {
-      if (avail >= 4) {
-        picked.push(color);
-      } else {
+      if (avail >= 4) picked.push(color);
+      else {
         picked.length = 0;
-        showToast(`${GEM_META[color].name}剩余不足 4 枚，不能一次拿 2 枚同色`, 'error');
+        showToast(`${GEM_META[color].name}剩不足 4 枚，不能一次拿 2 同色`, 'error');
       }
     } else if (countOfColor === 2) {
       state.selectedTokens = [];
     } else if (picked.includes(color)) {
       state.selectedTokens = picked.filter((c) => c !== color);
     } else if (picked.length === 2 && picked[0] === picked[1]) {
-      // 切换成选异色模式
       state.selectedTokens = [color];
     } else if (picked.length >= 3) {
       showToast('一次最多选择 3 种不同颜色宝石', 'error');
     } else {
       picked.push(color);
     }
-    renderGame();
-    renderBankSummary(me);
+    renderGemGame();
   });
 
   $('btn-clear-pick').addEventListener('click', () => {
     state.selectedTokens = [];
-    renderGame();
+    renderGemGame();
   });
 
   $('btn-confirm-pick').addEventListener('click', () => {
     const picked = state.selectedTokens;
     if (picked.length === 0) return;
     if (picked.length === 2 && picked[0] === picked[1]) {
-      sendAction({ type: 'take_same', color: picked[0] }, () => {
-        state.selectedTokens = [];
-      });
+      sendAction({ type: 'take_same', color: picked[0] }, () => { state.selectedTokens = []; });
     } else {
-      sendAction({ type: 'take_different', colors: picked }, () => {
-        state.selectedTokens = [];
-      });
+      sendAction({ type: 'take_different', colors: picked }, () => { state.selectedTokens = []; });
     }
   });
 
-  // 牌桌卡牌与牌堆点击
   $('market-grid').addEventListener('click', (e) => {
     const cardEl = e.target.closest('[data-open-card]');
     if (cardEl) {
-      const id = cardEl.dataset.openCard;
-      for (const lv of [1, 2, 3]) {
-        const card = state.game.board[lv].find((c) => c.id === id);
-        if (card) {
-          openCardModal(card, 'open');
-          return;
-        }
-      }
+      const card = findCardById(cardEl.dataset.openCard);
+      if (card) openCardModal(card, 'open');
       return;
     }
     const deckEl = e.target.closest('[data-deck-level]');
     if (deckEl) {
       const lv = Number(deckEl.dataset.deckLevel);
-      if (!isMyTurn() || state.game.phase !== 'action') {
-        return showToast('尚未轮到你的回合');
-      }
+      if (!isMyTurn() || state.game.phase !== 'action') return showToast('尚未轮到你的回合');
       if (state.game.deckCounts[lv] <= 0) return;
       const me = getMe();
       if (me.reserved.length >= 3) return showToast('最多同时保留 3 张发展卡', 'error');
-      const tip = state.game.bank.gold > 0 ? '并获得 1 枚百搭黄金筹码' : '（当前黄金已空，无法拿金）';
+      const tip = state.game.bank.gold > 0 ? '并获得 1 枚百搭黄金筹码' : '（当前黄金已空）';
       $('card-modal-body').innerHTML = `
         <h3>盲抽保留 · ${lv} 级牌堆</h3>
-        <p class="modal-desc">将从 <strong>${lv} 级</strong>牌堆顶暗抽 1 张卡保留到你的保留位，${tip}。<br/>盲抽卡只有你能看到正面，对手只知道等级。</p>
+        <p class="modal-desc">从 <strong>${lv} 级</strong>牌堆顶暗抽 1 张卡保留到你的保留位，${tip}。<br/>盲抽卡只有你能看到正面，对手只知道等级。</p>
         <div class="modal-actions">
           <button type="button" class="btn btn-outline" data-close="card-modal">取消</button>
           <button type="button" class="btn btn-emerald" id="modal-btn-blind-reserve">确认盲抽保留</button>
@@ -1165,7 +1136,6 @@ function bindEvents() {
     }
   });
 
-  // 悬停任意发展卡 → 联动高亮底部对应宝石资产与差额
   const bindCardHover = (containerId) => {
     const el = $(containerId);
     el.addEventListener('mouseover', (e) => {
@@ -1178,7 +1148,6 @@ function bindEvents() {
   bindCardHover('market-grid');
   bindCardHover('my-dashboard');
 
-  // 我的保留卡点击
   $('my-dashboard').addEventListener('click', (e) => {
     const cardEl = e.target.closest('[data-reserved-card]');
     if (!cardEl) return;
@@ -1187,7 +1156,6 @@ function bindEvents() {
     if (card) openCardModal(card, 'reserved');
   });
 
-  // 对手公开保留卡查看
   $('opponents-row').addEventListener('click', (e) => {
     const el = e.target.closest('[data-inspect-opp]');
     if (!el) return;
@@ -1197,17 +1165,11 @@ function bindEvents() {
     if (card) openCardModal(card, 'inspect', opp.name);
   });
 
-  // 退回筹码弹窗交互
   $('return-grid').addEventListener('click', (e) => {
     const inc = e.target.dataset && e.target.dataset.retInc;
     const dec = e.target.dataset && e.target.dataset.retDec;
-    if (inc) {
-      state.returnSelection[inc] += 1;
-      renderReturnModalBody();
-    } else if (dec) {
-      state.returnSelection[dec] -= 1;
-      renderReturnModalBody();
-    }
+    if (inc) { state.returnSelection[inc] += 1; renderReturnModalBody(); }
+    else if (dec) { state.returnSelection[dec] -= 1; renderReturnModalBody(); }
   });
   $('btn-return-reset').addEventListener('click', () => {
     state.returnSelection = { white: 0, blue: 0, green: 0, red: 0, black: 0, gold: 0 };
@@ -1220,13 +1182,51 @@ function bindEvents() {
     });
   });
 
-  // 选择贵族
   $('noble-choose-list').addEventListener('click', (e) => {
     const tile = e.target.closest('[data-choose-noble]');
     if (!tile) return;
-    sendAction({ type: 'choose_noble', nobleId: tile.dataset.chooseNoble }, () => {
-      closeModal('noble-modal');
-    });
+    sendAction({ type: 'choose_noble', nobleId: tile.dataset.chooseNoble }, () => closeModal('noble-modal'));
+  });
+
+  // 房地产大亨事件
+  $('forsale-screen').addEventListener('click', (e) => {
+    if (!state.room || state.room.gameType !== 'for-sale' || !state.game) return;
+    const me = getMe();
+    if (!me) return;
+    const minBid = state.game.highestBid + 1;
+
+    if (e.target.closest('#fs-bid-dec')) {
+      state.fsCustomBid = Math.max(minBid, state.fsCustomBid - 1);
+      renderForSaleScreen({ room: state.room, game: state.game, youId: state.youId, customBid: state.fsCustomBid, onCustomBidChange: (v) => { state.fsCustomBid = v; } });
+      return;
+    }
+    if (e.target.closest('#fs-bid-inc')) {
+      state.fsCustomBid = Math.min(me.cash, state.fsCustomBid + 1);
+      renderForSaleScreen({ room: state.room, game: state.game, youId: state.youId, customBid: state.fsCustomBid, onCustomBidChange: (v) => { state.fsCustomBid = v; } });
+      return;
+    }
+    const quick = e.target.closest('[data-fs-quick]');
+    if (quick) {
+      state.fsCustomBid = Math.min(me.cash, Math.max(minBid, Number(quick.dataset.fsQuick)));
+      renderForSaleScreen({ room: state.room, game: state.game, youId: state.youId, customBid: state.fsCustomBid, onCustomBidChange: (v) => { state.fsCustomBid = v; } });
+      return;
+    }
+    if (e.target.closest('#fs-btn-bid')) {
+      sendAction({ type: 'bid', amount: state.fsCustomBid });
+      return;
+    }
+    if (e.target.closest('#fs-btn-pass')) {
+      sendAction({ type: 'pass' });
+      return;
+    }
+    if (e.target.closest('#fs-btn-skip-reveal')) {
+      sendAction({ type: 'continue_reveal' });
+      return;
+    }
+    const sellBtn = e.target.closest('[data-fs-sell]');
+    if (sellBtn && !sellBtn.disabled) {
+      sendAction({ type: 'sell', propertyId: sellBtn.dataset.fsSell });
+    }
   });
 }
 

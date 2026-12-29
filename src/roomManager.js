@@ -32,10 +32,11 @@ class RoomManager {
     return clean || fallback;
   }
 
-  createRoom({ hostName, maxPlayers = 4, socketId }) {
+  createRoom({ hostName, maxPlayers = 4, gameType = 'gem-merchant', socketId }) {
     this.cleanupExpired();
     const code = this.generateRoomCode();
     const clampedMax = Math.min(4, Math.max(2, Number(maxPlayers) || 4));
+    const validType = gameType === 'for-sale' ? 'for-sale' : 'gem-merchant';
     const playerId = 'p_' + crypto.randomBytes(6).toString('hex');
     const token = this.generateToken();
 
@@ -43,6 +44,7 @@ class RoomManager {
       code,
       hostId: playerId,
       maxPlayers: clampedMax,
+      gameType: validType,
       status: 'waiting', // 'waiting' | 'playing' | 'finished'
       members: [
         {
@@ -57,6 +59,7 @@ class RoomManager {
       ],
       game: null,
       aiTimer: null,
+      revealTimer: null,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
@@ -171,6 +174,19 @@ class RoomManager {
     return { ok: true, room };
   }
 
+  setGameType(roomCode, requesterId, gameType) {
+    const room = this.rooms.get(roomCode);
+    if (!room) return { ok: false, error: '房间不存在' };
+    if (room.hostId !== requesterId) return { ok: false, error: '只有房主可以切换游戏' };
+    if (room.status !== 'waiting') return { ok: false, error: '游戏开始后无法切换游戏' };
+    if (gameType !== 'gem-merchant' && gameType !== 'for-sale') {
+      return { ok: false, error: '不支持的游戏类型' };
+    }
+    room.gameType = gameType;
+    room.updatedAt = Date.now();
+    return { ok: true, room };
+  }
+
   leaveBySocket(socketId, explicit = false) {
     const session = this.socketToSession.get(socketId);
     if (!session) return null;
@@ -224,6 +240,7 @@ class RoomManager {
       code: room.code,
       hostId: room.hostId,
       maxPlayers: room.maxPlayers,
+      gameType: room.gameType || 'gem-merchant',
       status: room.status,
       members: room.members.map((m) => ({
         id: m.id,
@@ -241,6 +258,10 @@ class RoomManager {
     if (room.aiTimer) {
       clearTimeout(room.aiTimer);
       room.aiTimer = null;
+    }
+    if (room.revealTimer) {
+      clearTimeout(room.revealTimer);
+      room.revealTimer = null;
     }
     this.rooms.delete(code);
   }

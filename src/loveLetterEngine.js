@@ -480,6 +480,7 @@ function sanitizeStateForPlayer(game, viewerId) {
     phase: game.phase,
     round: game.round,
     targetTokens: game.targetTokens,
+    autoNextAt: game.autoNextAt || null,
     currentPlayerId: game.phase === 'playing' && active ? active.id : null,
     deckCount: game.deck.length,
     faceUpRemoved: game.faceUpRemoved.map((c) => ({ ...c })),

@@ -383,6 +383,7 @@ function sanitizeStateForPlayer(game, viewerId) {
     phase: game.phase,
     round: game.round,
     targetScore: game.targetScore,
+    autoNextAt: game.autoNextAt || null,
     currentPlayerId: (game.phase !== 'setup' && game.phase !== 'round_end' && game.phase !== 'finished' && active)
       ? active.id
       : null,

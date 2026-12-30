@@ -111,10 +111,11 @@ export function renderSkullScreen({ room, game, youId, customBid, onCustomBidCha
   // 中央控制条
   const ctrl = $('sk-action-panel');
   if (game.phase === 'round_end' && game.lastRoundOutcome) {
+    const secs = game.autoNextAt ? Math.max(1, Math.ceil((game.autoNextAt - Date.now()) / 1000)) : 9;
     ctrl.innerHTML = `
       <div class="sk-outcome ${game.lastRoundOutcome.success ? 'ok' : 'boom'}">
         <strong>${esc(game.lastRoundOutcome.text)}</strong>
-        <button type="button" class="btn btn-gold small" id="sk-btn-next-round">立刻下一轮</button>
+        <button type="button" class="btn btn-gold small" id="sk-btn-next-round" data-countdown-btn data-countdown-at="${game.autoNextAt || ''}" data-countdown-label="立即进入下一轮">立即进入下一轮（${secs}）</button>
       </div>
     `;
   } else if (game.phase === 'setup') {

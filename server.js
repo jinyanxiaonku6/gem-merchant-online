@@ -94,6 +94,29 @@ function broadcastRoom(room) {
   }
 }
 
+const AUTO_NEXT_DELAYS = {
+  'for-sale': 8000,
+  'love-letter': 10000,
+  'skull': 9000,
+  'abraca': 12000,
+};
+
+function syncAutoNextTimestamp(room) {
+  if (!room || !room.game) return;
+  const gt = room.gameType;
+  const ph = room.game.phase;
+  const isWaitingNext =
+    (gt === 'for-sale' && ph === 'reveal') ||
+    ((gt === 'love-letter' || gt === 'skull' || gt === 'abraca') && ph === 'round_end');
+  if (isWaitingNext) {
+    if (!room.game.autoNextAt) {
+      room.game.autoNextAt = Date.now() + (AUTO_NEXT_DELAYS[gt] || 10000);
+    }
+  } else {
+    room.game.autoNextAt = null;
+  }
+}
+
 function runAndBroadcast(room, playerId, action) {
   const { engine } = getGameDef(room.gameType);
   const res = engine.applyAction(room.game, playerId, action);
@@ -102,6 +125,7 @@ function runAndBroadcast(room, playerId, action) {
     return;
   }
   if (room.game.phase === 'finished') room.status = 'finished';
+  syncAutoNextTimestamp(room);
   room.updatedAt = Date.now();
   broadcastRoom(room);
   scheduleNext(room);
@@ -118,17 +142,20 @@ function scheduleNext(room) {
   const gt = room.gameType;
   const { engine, ai } = getGameDef(gt);
 
-  // 自动倒计时过场阶段
+  // 自动倒计时过场阶段（充足阅读时间 + 客户端同步倒计时按钮）
+  const remainMs = room.game.autoNextAt ? Math.max(800, room.game.autoNextAt - Date.now()) : (AUTO_NEXT_DELAYS[gt] || 10000);
+
   if (gt === 'for-sale' && room.game.phase === 'reveal') {
     room.revealTimer = setTimeout(() => {
       room.revealTimer = null;
       if (!room.game || room.game.phase !== 'reveal') return;
       forSaleEngine.continueAfterReveal(room.game);
       if (room.game.phase === 'finished') room.status = 'finished';
+      syncAutoNextTimestamp(room);
       room.updatedAt = Date.now();
       broadcastRoom(room);
       scheduleNext(room);
-    }, 3400);
+    }, remainMs);
     return;
   }
 
@@ -137,10 +164,11 @@ function scheduleNext(room) {
       room.revealTimer = null;
       if (!room.game || room.game.phase !== 'round_end') return;
       loveLetterEngine.continueNextRound(room.game);
+      syncAutoNextTimestamp(room);
       room.updatedAt = Date.now();
       broadcastRoom(room);
       scheduleNext(room);
-    }, 4500);
+    }, remainMs);
     return;
   }
 
@@ -149,10 +177,11 @@ function scheduleNext(room) {
       room.revealTimer = null;
       if (!room.game || room.game.phase !== 'round_end') return;
       skullEngine.applyAction(room.game, 'system', { type: 'next_round' });
+      syncAutoNextTimestamp(room);
       room.updatedAt = Date.now();
       broadcastRoom(room);
       scheduleNext(room);
-    }, 4000);
+    }, remainMs);
     return;
   }
 
@@ -161,10 +190,11 @@ function scheduleNext(room) {
       room.revealTimer = null;
       if (!room.game || room.game.phase !== 'round_end') return;
       abracaEngine.applyAction(room.game, 'system', { type: 'next_round' });
+      syncAutoNextTimestamp(room);
       room.updatedAt = Date.now();
       broadcastRoom(room);
       scheduleNext(room);
-    }, 4200);
+    }, remainMs);
     return;
   }
 
@@ -411,6 +441,7 @@ io.on('connection', (socket) => {
     const res = engine.applyAction(room.game, s.playerId, action);
     if (!res.ok) return cb && cb(res);
     if (room.game.phase === 'finished') room.status = 'finished';
+    syncAutoNextTimestamp(room);
     room.updatedAt = Date.now();
     broadcastRoom(room);
     scheduleNext(room);

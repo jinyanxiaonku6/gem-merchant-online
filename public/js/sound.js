@@ -64,6 +64,14 @@ class SoundFX {
     this.tone(880, 0.16, 'sine', 0.06, 0.1);
   }
 
+  dice() {
+    this.tone(420, 0.045, 'square', 0.04, 0);
+    this.tone(540, 0.045, 'square', 0.04, 0.07);
+    this.tone(620, 0.045, 'square', 0.04, 0.14);
+    this.tone(490, 0.05, 'square', 0.04, 0.22);
+    this.tone(760, 0.14, 'triangle', 0.08, 0.34);
+  }
+
   error() {
     this.tone(210, 0.14, 'sawtooth', 0.04, 0);
   }

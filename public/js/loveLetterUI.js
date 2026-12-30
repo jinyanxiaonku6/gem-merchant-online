@@ -93,12 +93,13 @@ export function renderLoveLetterScreen({ room, game, youId, selectedCardId, sele
         <span class="ll-hearts">${'♥'.repeat(r.tokens)}</span>
       </div>
     `).join('');
+    const secs = game.autoNextAt ? Math.max(1, Math.ceil((game.autoNextAt - Date.now()) / 1000)) : 10;
     stage.innerHTML = `
       <div class="ll-round-end">
         <h3>第 ${sum.round} 局结束 · ${esc(wNames)} 赢 1 枚蜡封！</h3>
         <p class="modal-desc">${esc(sum.reason)}${sum.burnedCard ? ` · 本局暗扣牌为「${sum.burnedCard.value} ${defs[sum.burnedCard.value].name}」` : ''}</p>
         <div class="ll-reveal-list">${reveals}</div>
-        <button type="button" class="btn btn-gold" id="ll-btn-next-round">立刻进入下一小局</button>
+        <button type="button" class="btn btn-gold" id="ll-btn-next-round" data-countdown-btn data-countdown-at="${game.autoNextAt || ''}" data-countdown-label="立即进入下一小局">立即进入下一小局（${secs}）</button>
       </div>
     `;
   } else {

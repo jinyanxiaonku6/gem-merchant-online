@@ -31,6 +31,24 @@ assert.strictEqual(Object.values(SPELLS).reduce((s, x) => s + x.count, 0), 36, '
   assert.strictEqual(p0.score, 0, '阵亡者本局 0 分（含秘密石归零）');
   assert.strictEqual(p1.score, 2, '自爆阵亡无击杀+3，存活者 p1 得 1 基础 + 1 秘密石 = 2 分');
   assert.strictEqual(p2.score, 1, '存活者 p2 得 1 基础分');
+  assert.ok(g.lastDieRoll && g.lastDieRoll.kind === 'miscast' && g.lastDieRoll.result >= 1 && g.lastDieRoll.result <= 3, '巨龙反噬须记录魔法木骰结果');
+  assert.strictEqual(g.roundHistory.length, 1, '应保存小局历史结算供随时回看');
+  assert.strictEqual(g.roundHistory[0].allSecrets.length, 4, '结算应公开本局 4 块秘密石');
+  assert.ok(g.roundHistory[0].details.every((d) => typeof d.formula === 'string' && Array.isArray(d.remainingHand)), '每名玩家须带完整计分公式与局末剩余法术石');
+}
+
+// 2c. 猫头鹰偷看秘密石仅自己可见 + actorId 战报标记校验
+{
+  const g = createInitialGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]);
+  const [p0, p1] = g.players;
+  p0.hand = [{ id: 'owl1', value: 4 }, { id: 's8', value: 8 }];
+  const topSecVal = g.secrets[g.secrets.length - 1].value;
+  assert.strictEqual(applyAction(g, p0.id, { type: 'cast', spellValue: 4 }).ok, true);
+  const view0 = sanitizeStateForPlayer(g, p0.id);
+  const view1 = sanitizeStateForPlayer(g, p1.id);
+  assert.deepStrictEqual(view0.mySecretsSeen, [topSecVal], '自己必须看到猫头鹰偷看的秘密石编号');
+  assert.deepStrictEqual(view1.mySecretsSeen, [], '对手不可看到我偷看的秘密石');
+  assert.strictEqual(view0.lastAction.actorId, p0.id, '战报须记录 actorId 供按人筛选');
 }
 
 // 3. 50 场 2–5 人全 AI 仿真

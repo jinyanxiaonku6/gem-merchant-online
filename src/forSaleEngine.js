@@ -375,6 +375,7 @@ function sanitizeStateForPlayer(game, viewerId) {
     phase: game.phase,
     round: game.round,
     totalRounds: game.totalRounds,
+    autoNextAt: game.autoNextAt || null,
     currentPlayerId: game.phase === 'bidding' && active ? active.id : null,
     highestBid: game.highestBid,
     highestBidderId: game.highestBidderId,

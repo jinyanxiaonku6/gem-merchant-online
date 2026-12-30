@@ -1869,8 +1869,8 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 .ab-layout { flex: 1 1 0; min-height: 0; padding: 8px 12px 6px; display: flex; flex-direction: column; }
 .ab-stage {
   flex: 1 1 0; min-height: 0; background: rgba(12, 9, 28, 0.78);
-  border: 1px solid rgba(167,139,250,0.3); border-radius: 15px; padding: 10px 12px;
-  display: flex; flex-direction: column; justify-content: center; gap: 10px; overflow-y: auto;
+  border: 1px solid rgba(167,139,250,0.3); border-radius: 15px; padding: 9px 12px;
+  display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; overflow: hidden;
 }
 .ab-spell-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
 .ab-spell-btn {
@@ -1900,9 +1900,10 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 .ab-my-dashboard {
   flex: 0 0 auto; margin: 0 12px 8px; background: rgba(22, 16, 46, 0.94);
   border: 1.5px solid rgba(167, 139, 250, 0.35); border-radius: 14px;
-  padding: 8px 14px; display: grid; grid-template-columns: 240px 1fr; gap: 14px; align-items: center;
+  padding: 8px 14px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
 }
-.ab-my-stones-wrap { display: flex; flex-direction: column; gap: 5px; }
+.ab-my-meta { flex: 0 0 auto; min-width: 190px; }
+.ab-my-stones-wrap { flex: 0 0 auto; display: flex; flex-direction: column; gap: 5px; }
 
 @media (max-width: 1023px) {
   .ma-layout, .ab-layout { display: flex; flex-direction: column; flex: none; height: auto; min-height: auto; }
@@ -2534,3 +2535,187 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 .az-opp-lpill.c-teal   { border-color: #2dd4bf; color: #ccfbf1; }
 .t6-player-pill { padding: 3px 8px; font-size: 11.5px; }
 .ma-seat-pill { min-width: 0; }
+
+/* ==================== 出包魔法师：猫头鹰秘石 / 魔法木骰动画 / 常驻筛选战报 / 结算明细 ==================== */
+.ab-my-secrets {
+  margin-left: auto;
+  background: rgba(217, 119, 6, 0.16);
+  border: 1.5px solid rgba(251, 191, 36, 0.6);
+  border-radius: 10px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ab-sec-lbl { font-size: 11px; font-weight: 800; color: #fde68a; }
+.ab-sec-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.ab-mini-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--sc, #475569);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+}
+.ab-mini-chip b { font-family: var(--font-serif); font-size: 12px; }
+
+/* 3D 魔法木骰滚骰动画 */
+@keyframes abDieRoll {
+  0%   { transform: rotate(0deg) scale(1); }
+  25%  { transform: rotate(110deg) scale(1.18) translateY(-3px); }
+  55%  { transform: rotate(240deg) scale(0.94); }
+  80%  { transform: rotate(340deg) scale(1.12); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+.ab-die-banner {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 6px 12px;
+  border-radius: 11px;
+  background: rgba(76, 29, 149, 0.34);
+  border: 1.5px solid rgba(196, 181, 253, 0.45);
+}
+.ab-die-banner.kind-attack  { background: rgba(185, 28, 28, 0.28); border-color: rgba(248, 113, 113, 0.65); }
+.ab-die-banner.kind-miscast { background: rgba(153, 27, 27, 0.38); border-color: #f87171; }
+.ab-die-banner.kind-heal    { background: rgba(190, 24, 93, 0.26); border-color: rgba(244, 114, 182, 0.6); }
+.ab-die-face-wrap {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5));
+}
+.ab-die-face-wrap.rolling { animation: abDieRoll 0.52s cubic-bezier(0.22, 1, 0.36, 1); }
+.ab-die-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ab-die-title { font-size: 12px; color: #fde68a; font-weight: 800; }
+.ab-die-title b { font-size: 14px; color: #fef08a; }
+.ab-die-desc { font-size: 11.5px; color: #f1f5f9; }
+
+/* 常驻可筛选施法战报 */
+.ab-inline-log {
+  flex: 1 1 0;
+  min-height: 92px;
+  background: rgba(6, 4, 18, 0.68);
+  border: 1px solid rgba(167, 139, 250, 0.28);
+  border-radius: 12px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+.ab-log-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.ab-log-title { font-size: 12px; font-weight: 800; color: #fde68a; white-space: nowrap; }
+.ab-filter-bar { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-right: auto; }
+.ab-filter-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  color: #cbd5e1;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.12s ease;
+}
+.ab-filter-btn:hover { border-color: #fde68a; color: #fff; }
+.ab-filter-btn.active {
+  background: linear-gradient(135deg, #f2d480, #d4a644);
+  border-color: #fef08a;
+  color: #1f1606;
+}
+.ab-log-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 清晰小局结算详情卡 & 回看弹窗 */
+.ab-round-card {
+  width: 100%;
+  max-width: 680px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  overflow-y: auto;
+}
+.ab-round-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ab-round-card-head h3 { font-family: var(--font-serif); font-size: 20px; color: #fde68a; }
+.ab-round-reason {
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(229, 190, 103, 0.18);
+  border: 1px solid rgba(229, 190, 103, 0.45);
+  color: #fef3c7;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.ab-sum-list { display: flex; flex-direction: column; gap: 6px; }
+.ab-sum-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(167, 139, 250, 0.25);
+  border-left: 3.5px solid #10b981;
+  border-radius: 10px;
+  padding: 8px 11px;
+}
+.ab-sum-row.dead { border-left-color: #f43f5e; opacity: 0.78; background: rgba(153, 27, 27, 0.15); }
+.ab-sum-left { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ab-sum-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 13.5px; }
+.ab-sum-hp { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
+.ab-sum-hp.ok   { background: rgba(16, 185, 129, 0.22); color: #a7f3d0; }
+.ab-sum-hp.dead { background: rgba(244, 63, 94, 0.26); color: #fecdd3; }
+.ab-sum-formula { font-size: 12px; color: #fde68a; font-weight: 700; }
+.ab-sum-hand { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 11px; color: var(--text-muted); }
+.ab-sum-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.ab-sum-gain { font-size: 14px; font-weight: 900; color: var(--text-muted); }
+.ab-sum-gain.pos { color: #6ee7b7; }
+.ab-sum-secrets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: rgba(217, 119, 6, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  border-radius: 9px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #fde68a;
+}
+.ab-sum-actions { display: flex; justify-content: center; margin-top: 2px; }
+.ab-replay-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+
+@media (max-width: 1023px) {
+  .ab-inline-log { flex: none; min-height: auto; max-height: 240px; overflow: visible; }
+  .ab-log-list { flex: none; height: auto; max-height: 180px; overflow-y: auto; }
+  .ab-my-secrets { margin-left: 0; width: 100%; }
+}

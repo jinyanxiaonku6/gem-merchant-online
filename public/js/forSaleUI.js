@@ -224,14 +224,15 @@ export function renderForSaleScreen({ room, game, youId, customBid, onCustomBidC
       </div>
     `).join('');
 
+    const secs = game.autoNextAt ? Math.max(1, Math.ceil((game.autoNextAt - Date.now()) / 1000)) : 8;
     stageEl.innerHTML = `
       <div class="fs-stage-head">
         <div class="fs-stage-title">第 ${game.lastReveal.round} 轮 · 亮牌揭晓！</div>
-        <div class="fs-high-bid">3 秒后自动进入下一轮</div>
+        <div class="fs-high-bid">可细看配对，倒计时结束后自动继续</div>
       </div>
       <div class="fs-reveal-grid">${revealCards}</div>
       <div class="fs-action-bar">
-        <button type="button" class="btn btn-gold small" id="fs-btn-skip-reveal">立即继续下一轮</button>
+        <button type="button" class="btn btn-gold small" id="fs-btn-skip-reveal" data-countdown-btn data-countdown-at="${game.autoNextAt || ''}" data-countdown-label="立即进入下一轮">立即进入下一轮（${secs}）</button>
       </div>
     `;
   } else {

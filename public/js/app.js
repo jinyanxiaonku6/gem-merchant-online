@@ -7,7 +7,7 @@ import { renderSkullScreen } from './skullUI.js';
 import { renderAzulScreen } from './azulUI.js';
 import { renderTake6Screen } from './take6UI.js';
 import { renderModernArtScreen } from './modernArtUI.js';
-import { renderAbracaScreen } from './abracaUI.js';
+import { renderAbracaScreen, renderAbracaRoundSummaryHtml } from './abracaUI.js';
 import { renderSurviveScreen } from './surviveUI.js';
 import { renderLogDrawer } from './logUI.js';
 import { RULES_DATA } from './rulesData.js';
@@ -51,6 +51,10 @@ const state = {
   azPick: null, // { source, factoryIndex, color, count }
   // 现代艺术
   maBid: 10,
+  // 出包魔法师
+  abLogFilter: 'all', // 'all' | 'me' | playerId
+  abLastSecretsLen: 0,
+  abLastRoundNum: 0,
   // 逃离绝命岛
   svSelection: null, // { kind: 'explorer'|'boat'|'creature', id }
   svSetupValue: 6,
@@ -170,11 +174,6 @@ function renderWaiting() {
   $('host-controls').classList.toggle('hidden', !isHost);
   $('guest-wait-hint').classList.toggle('hidden', isHost);
 
-  const capHint = $('wait-cap-hint');
-  if (capHint) {
-    capHint.textContent = `支持 ${minP}–${room.maxPlayers} 人 · 已座 ${room.members.length} 人（满 ${minP} 人即开，无需等满）`;
-  }
-
   document.querySelectorAll('[data-wait-game]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.waitGame === gt);
     btn.disabled = !isHost;
@@ -206,7 +205,7 @@ function renderWaiting() {
         </div>
       `);
     } else {
-      html.push(`<div class="seat-card empty"><span>空座位 ${i + 1} · 可进人或空着开局</span></div>`);
+      html.push(`<div class="seat-card empty"><span>空座位 ${i + 1} · 等待加入</span></div>`);
     }
   }
   seatsEl.innerHTML = html.join('');
@@ -535,7 +534,7 @@ function renderActiveGame() {
   else if (gt === 'azul') renderAzulScreen({ room: state.room, game: state.game, youId: state.youId, pick: state.azPick });
   else if (gt === 'take6') renderTake6Screen({ room: state.room, game: state.game, youId: state.youId });
   else if (gt === 'modern-art') renderModernArtScreen({ room: state.room, game: state.game, youId: state.youId, bidAmount: state.maBid, onBidChange: (v) => { state.maBid = v; } });
-  else if (gt === 'abraca') renderAbracaScreen({ room: state.room, game: state.game, youId: state.youId });
+  else if (gt === 'abraca') renderAbracaScreen({ room: state.room, game: state.game, youId: state.youId, logFilter: state.abLogFilter });
   else if (gt === 'survive') renderSurviveScreen({
     room: state.room,
     game: state.game,
@@ -557,6 +556,7 @@ function handleRoomUpdate(payload) {
     state.selectedTokens = []; state.fsCustomBid = 1;
     state.llSelectedCardId = null; state.llSelectedTargetId = null; state.llSelectedGuess = null;
     state.skCustomBid = 1; state.azPick = null; state.svSelection = null; state.svSetupValue = 6;
+    state.abLogFilter = 'all'; state.abLastSecretsLen = 0; state.abLastRoundNum = 0;
     ['result-modal', 'return-modal', 'noble-modal', 'card-modal'].forEach(closeModal);
     showScreen('waiting');
     renderWaiting();
@@ -589,11 +589,58 @@ function handleRoomUpdate(payload) {
   }
 
   const gt = state.room.gameType || 'gem-merchant';
+  // 出包魔法师：猫头鹰刚偷看到新秘密石时立刻弹清晰私密提示！
+  if (gt === 'abraca' && state.game) {
+    if (state.game.round !== state.abLastRoundNum) {
+      state.abLastRoundNum = state.game.round;
+      state.abLastSecretsLen = 0;
+    }
+    const seen = state.game.mySecretsSeen || [];
+    if (seen.length > state.abLastSecretsLen) {
+      const latestVal = seen[seen.length - 1];
+      const spName = state.game.spells && state.game.spells[latestVal] ? state.game.spells[latestVal].name : `${latestVal}号`;
+      showToast(`猫头鹰偷看秘密石：「${latestVal} ${spName}」（已记录于底部面板）`, 'success');
+      state.abLastSecretsLen = seen.length;
+    }
+  }
   showScreen(gt);
   renderActiveGame();
   handleSoundEffects();
   if (state.game.phase === 'finished') openResultModal(); else closeModal('result-modal');
 }
+
+function openAbracaReplayModal(idx = -1) {
+  const game = state.game;
+  if (!game || !game.roundHistory || game.roundHistory.length === 0) return;
+  const targetIdx = idx >= 0 && idx < game.roundHistory.length ? idx : game.roundHistory.length - 1;
+  const tabsHtml = game.roundHistory.length > 1
+    ? `<div class="ab-replay-tabs">${game.roundHistory.map((s, i) => `<button type="button" class="chip-btn small ${i === targetIdx ? 'active' : ''}" data-ab-replay-idx="${i}">第 ${s.round} 局</button>`).join('')}</div>`
+    : '';
+  const bodyHtml = renderAbracaRoundSummaryHtml(game.roundHistory[targetIdx], game.spells, {
+    targetScore: game.targetScore,
+    showCountdown: false,
+  });
+  $('card-modal-body').innerHTML = `
+    ${tabsHtml}
+    ${bodyHtml}
+    <div class="modal-actions center" style="margin-top:10px;"><button type="button" class="btn btn-gold" data-close="card-modal">返回对局</button></div>
+  `;
+  openModal('card-modal');
+}
+
+// 统一刷新全站小局/揭晓倒计时按钮
+setInterval(() => {
+  const btns = document.querySelectorAll('[data-countdown-btn]');
+  if (!btns.length) return;
+  const now = Date.now();
+  btns.forEach((btn) => {
+    const at = Number(btn.dataset.countdownAt);
+    const label = btn.dataset.countdownLabel || '立即继续';
+    if (!at) return;
+    const secs = Math.max(0, Math.ceil((at - now) / 1000));
+    btn.textContent = secs > 0 ? `${label}（${secs}）` : `${label}…`;
+  });
+}, 250);
 
 function initSocket() {
   const socket = io({ transports: ['websocket', 'polling'] });
@@ -863,6 +910,14 @@ function bindEvents() {
   // 出包魔法师
   $('abraca-screen').addEventListener('click', (e) => {
     if (!state.room || state.room.gameType !== 'abraca' || !state.game) return;
+    const filterBtn = e.target.closest('[data-ab-filter]');
+    if (filterBtn) {
+      state.abLogFilter = filterBtn.dataset.abFilter;
+      return renderActiveGame();
+    }
+    if (e.target.closest('#ab-btn-replay-round')) {
+      return openAbracaReplayModal(-1);
+    }
     const castBtn = e.target.closest('[data-ab-cast]');
     if (castBtn && !castBtn.disabled) {
       sound.chip();
@@ -870,6 +925,10 @@ function bindEvents() {
     }
     if (e.target.closest('#ab-btn-end-turn')) return sendAction({ type: 'end_turn' });
     if (e.target.closest('#ab-btn-next-round')) return sendAction({ type: 'next_round' });
+  });
+  $('card-modal').addEventListener('click', (e) => {
+    const rBtn = e.target.closest('[data-ab-replay-idx]');
+    if (rBtn) openAbracaReplayModal(Number(rBtn.dataset.abReplayIdx));
   });
 
   // 逃离绝命岛

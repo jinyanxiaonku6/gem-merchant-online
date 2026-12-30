@@ -1,5 +1,7 @@
 'use strict';
 
+import { renderLogDrawer } from './logUI.js';
+
 const $ = (id) => document.getElementById(id);
 
 function esc(str) {
@@ -337,7 +339,5 @@ export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChang
     <div class="ma-hand-row">${handHtml || '<span class="muted">本季手牌已出完</span>'}</div>
   `;
 
-  $('log-list').innerHTML = game.log.slice().reverse().map((item) => `
-    <div class="log-item ${esc(item.type)}"><span class="log-turn">S${item.round}</span><span>${esc(item.text)}</span></div>
-  `).join('');
+  renderLogDrawer(game.log, 'S');
 }

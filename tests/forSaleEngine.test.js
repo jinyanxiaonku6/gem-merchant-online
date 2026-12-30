@@ -4,14 +4,13 @@ const assert = require('assert');
 const { createInitialGame, applyAction, sanitizeStateForPlayer } = require('../src/forSaleEngine');
 const { chooseForSaleAIAction } = require('../src/forSaleAI');
 
-// 1. 人数与发牌数量校验
-for (const [n, expectedRounds] of [[2, 10], [3, 8], [4, 7]]) {
+// 1. 人数与发牌/起始资金官方校验（2–6人：2-4人 $18k，5-6人 $14k）
+for (const [n, expectedRounds, expectedCash] of [[2, 10, 18], [3, 8, 18], [4, 7, 18], [5, 6, 14], [6, 5, 14]]) {
   const players = Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, isAI: false }));
   const g = createInitialGame(players);
   assert.strictEqual(g.totalRounds, expectedRounds);
   assert.strictEqual(g.marketProperties.length, n);
-  assert.strictEqual(g.players[0].cash, 18);
-  // 市场上必须从小到大排好序
+  assert.strictEqual(g.players[0].cash, expectedCash);
   for (let i = 1; i < g.marketProperties.length; i++) {
     assert.ok(g.marketProperties[i].value > g.marketProperties[i - 1].value);
   }
@@ -71,9 +70,9 @@ for (const [n, expectedRounds] of [[2, 10], [3, 8], [4, 7]]) {
   assert.strictEqual(p0InView.properties.length, 0, '未终局前不应暴露对手手牌');
 }
 
-// 4. 50 场 2–4 人全 AI 完整仿真
+// 4. 50 场 2–6 人全 AI 完整仿真
 for (let i = 0; i < 50; i++) {
-  const n = [2, 3, 4][i % 3];
+  const n = [2, 3, 4, 5, 6][i % 5];
   const players = Array.from({ length: n }, (_, k) => ({ id: `ai${k}`, name: `AI${k}`, isAI: true }));
   const g = createInitialGame(players);
   let steps = 0;

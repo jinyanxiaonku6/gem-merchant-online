@@ -39,8 +39,11 @@ function addLog(game, type, text) {
   game.lastAction = entry;
 }
 
+// 官方经典 16 张情书胜利蜡封目标：2人=7枚、3人=5枚、4人=4枚
 function targetWinsForPlayers(n) {
-  return n === 2 ? 4 : 3;
+  if (n === 2) return 7;
+  if (n === 3) return 5;
+  return 4;
 }
 
 function startSubRound(game, starterIndex) {

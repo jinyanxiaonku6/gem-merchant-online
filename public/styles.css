@@ -2083,7 +2083,7 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
   flex: 1 1 0;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 278px;
+  grid-template-columns: 1fr 296px;
   gap: 10px;
   padding: 8px 12px 10px;
 }
@@ -2110,7 +2110,7 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 .sv-board-svg {
   width: 100%;
   height: 100%;
-  max-height: calc(100vh - 106px);
+  max-height: calc(100vh - 76px);
   max-width: 100%;
   display: block;
   user-select: none;
@@ -2119,14 +2119,22 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 /* 六角格样式 */
 .sv-hex-cell polygon {
   stroke: rgba(125, 211, 252, 0.22);
-  stroke-width: 1.2;
+  stroke-width: 1.1;
   transition: fill 0.14s ease, stroke 0.14s ease, filter 0.14s ease;
 }
 .sv-hex-sea polygon      { fill: #0a3550; }
+.sv-hex-reef polygon     { fill: #124863; stroke: rgba(244, 114, 182, 0.52); stroke-width: 1.4; }
 .sv-hex-safe polygon     { fill: #0d7a55; stroke: #6ee7b7; stroke-width: 2; }
-.sv-hex-beach polygon    { fill: #e6c27a; stroke: #b45309; stroke-width: 1.3; }
-.sv-hex-forest polygon   { fill: #2f7d52; stroke: #14532d; stroke-width: 1.3; }
-.sv-hex-mountain polygon { fill: #5e5a57; stroke: #292524; stroke-width: 1.4; }
+.sv-hex-beach polygon    { fill: #e6c27a; stroke: #b45309; stroke-width: 1.2; }
+.sv-hex-forest polygon   { fill: #2f7d52; stroke: #14532d; stroke-width: 1.2; }
+.sv-hex-mountain polygon { fill: #5e5a57; stroke: #292524; stroke-width: 1.3; }
+
+.sv-hex-setup-land { cursor: pointer; }
+.sv-hex-setup-land polygon { stroke: #fde68a; stroke-width: 2; }
+.sv-hex-setup-land:hover polygon { filter: brightness(1.16); stroke: #ffffff; stroke-width: 2.5; }
+.sv-hex-setup-boat { cursor: pointer; }
+.sv-hex-setup-boat polygon { fill: rgba(14, 116, 144, 0.65); stroke: #38bdf8; stroke-width: 2.2; }
+.sv-hex-setup-boat:hover polygon { fill: rgba(56, 189, 248, 0.42); stroke: #fef08a; }
 
 .sv-hex-sinkable { cursor: pointer; }
 .sv-hex-sinkable polygon {
@@ -2333,4 +2341,179 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 }
 @media (max-width: 480px) {
   .sv-players-list { grid-template-columns: 1fr; }
+}
+
+/* ==================== 大厅人数角标 · 多座等待厅 · 精美战报卡片 & 近期动态 ==================== */
+.gp-cap {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 999px;
+  padding: 0 5px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+.wait-cap-hint {
+  font-size: 12.5px;
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-weight: 600;
+}
+.seats-grid.many-seats {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.seats-grid.many-seats .seat-card {
+  padding: 10px 12px;
+  min-height: 54px;
+}
+
+/* 逃离绝命岛：布放分值池 + 2步条 + 防御秘宝 + 右下近期动态 */
+.sv-stepper.two { grid-template-columns: repeat(2, 1fr); }
+.sv-val-pool { display: flex; flex-wrap: wrap; gap: 5px; }
+.sv-val-chip {
+  flex: 1 0 30%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1.5px solid rgba(229, 190, 103, 0.38);
+  border-radius: 8px;
+  padding: 5px 6px;
+  color: #f8fafc;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: all 0.12s ease;
+}
+.sv-val-chip b { font-size: 13px; color: #fde68a; }
+.sv-val-chip em { font-style: normal; font-size: 10.5px; color: var(--text-muted); }
+.sv-val-chip.active {
+  background: linear-gradient(135deg, #f2d480, #d4a644);
+  border-color: #fef08a;
+  color: #1f1606;
+  box-shadow: 0 0 10px rgba(253, 224, 71, 0.35);
+}
+.sv-val-chip.active b, .sv-val-chip.active em { color: #1f1606; }
+.sv-val-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+.sv-hand-btn.defense {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(96, 165, 250, 0.48);
+  opacity: 0.92;
+}
+.sv-hand-btn.defense b { color: #93c5fd; }
+
+.sv-recent-panel {
+  flex: 1 1 0;
+  min-height: 112px;
+  background: rgba(4, 18, 30, 0.86);
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  border-radius: 11px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow: hidden;
+}
+.sv-recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #fde68a;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.sv-all-log-btn { font-size: 11px; }
+.sv-recent-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.feed-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 3px solid rgba(148, 163, 184, 0.45);
+  font-size: 11px;
+  line-height: 1.35;
+  color: #e2e8f0;
+}
+.feed-row.is-latest { background: rgba(253, 224, 71, 0.1); }
+.feed-row.ev-danger { border-left-color: #f43f5e; background: rgba(225, 29, 72, 0.14); color: #ffe4e6; }
+.feed-row.ev-good   { border-left-color: #10b981; background: rgba(16, 185, 129, 0.12); color: #d1fae5; }
+.feed-row.ev-warn   { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.12); color: #fef3c7; }
+.feed-row.ev-final  { border-left-color: #fde047; background: rgba(234, 179, 8, 0.22); color: #fef9c3; font-weight: 700; }
+.feed-row.ev-act    { border-left-color: #38bdf8; }
+.feed-row.ev-info   { border-left-color: #a78bfa; }
+.feed-row.ev-round  { border-left-color: #e5be67; }
+
+.feed-tag, .log-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+  background: rgba(148, 163, 184, 0.24);
+  color: #e2e8f0;
+}
+.feed-tag.ev-danger, .log-tag.ev-danger { background: rgba(244, 63, 94, 0.34); color: #fecdd3; }
+.feed-tag.ev-good,   .log-tag.ev-good   { background: rgba(16, 185, 129, 0.32); color: #a7f3d0; }
+.feed-tag.ev-warn,   .log-tag.ev-warn   { background: rgba(245, 158, 11, 0.32); color: #fde68a; }
+.feed-tag.ev-final,  .log-tag.ev-final  { background: #eab308; color: #1c1204; }
+.feed-tag.ev-act,    .log-tag.ev-act    { background: rgba(56, 189, 248, 0.28); color: #bae6fd; }
+.feed-tag.ev-info,   .log-tag.ev-info   { background: rgba(167, 139, 250, 0.28); color: #ddd6fe; }
+.feed-tag.ev-round,  .log-tag.ev-round  { background: rgba(229, 190, 103, 0.28); color: #fde68a; }
+.feed-text { word-break: break-word; }
+.feed-rnd { font-size: 9.5px; color: var(--text-muted); white-space: nowrap; }
+
+/* 升级版共用行动战报抽屉卡片 */
+.log-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-left: 3.5px solid rgba(148, 163, 184, 0.5);
+  border-radius: 9px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.log-card.latest { box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.45); background: rgba(253, 224, 71, 0.09); }
+.log-card.ev-danger { border-left-color: #f43f5e; background: rgba(225, 29, 72, 0.14); }
+.log-card.ev-good   { border-left-color: #10b981; background: rgba(16, 185, 129, 0.11); }
+.log-card.ev-warn   { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.11); }
+.log-card.ev-final  { border-left-color: #fde047; background: rgba(234, 179, 8, 0.2); }
+.log-card.ev-act    { border-left-color: #38bdf8; }
+.log-card.ev-info   { border-left-color: #a78bfa; }
+.log-card.ev-round  { border-left-color: #e5be67; }
+.log-card-meta { display: flex; align-items: center; gap: 6px; }
+.log-round { font-size: 10.5px; color: var(--text-muted); font-weight: 700; }
+.log-new-dot {
+  margin-left: auto;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #1c1204;
+  background: #fde047;
+  padding: 0 6px;
+  border-radius: 999px;
+}
+.log-card-text { font-size: 12.5px; line-height: 1.45; color: #f1f5f9; }
+
+@media (max-width: 1023px) {
+  .sv-recent-panel { flex: none; min-height: auto; max-height: 220px; }
 }

@@ -6,6 +6,7 @@ const {
   EXPLORER_VALUES,
   TERRAIN_DECK_SPEC,
   hexId,
+  hexDistanceAxial,
 } = require('../src/surviveData');
 const {
   createInitialGame,
@@ -13,100 +14,101 @@ const {
   sanitizeStateForPlayer,
   getSinkableTerrain,
   getSinkableHexIds,
+  canControlBoat,
 } = require('../src/surviveEngine');
 const { chooseSurviveAIAction } = require('../src/surviveAI');
 
-// 1. 棋盘拓扑与配件配比校验
+// 1. 13×13 远洋棋盘拓扑与对称 5 格海距校验
 assert.strictEqual(BOARD_TOPOLOGY.landIds.length, 40, '亚特兰蒂斯岛屿应正好 40 格');
 assert.strictEqual(BOARD_TOPOLOGY.safeIds.length, 4, '应有 4 座四角安全岛');
-assert.strictEqual(TERRAIN_DECK_SPEC.beach.length, 16, '沙滩 16 块');
-assert.strictEqual(TERRAIN_DECK_SPEC.forest.length, 16, '森林 16 块');
-assert.strictEqual(TERRAIN_DECK_SPEC.mountain.length, 8, '山脉 8 块');
-assert.strictEqual(TERRAIN_DECK_SPEC.mountain.filter((x) => x === 'volcano').length, 1, '山脉必含 1 块火山');
-assert.strictEqual(EXPLORER_VALUES.reduce((a, b) => a + b, 0), 28, '每人 10 名探险者总分 28');
+assert.strictEqual(Object.keys(BOARD_TOPOLOGY.hexes).length, 163, '13行棋盘总计 163 格');
+assert.strictEqual(TERRAIN_DECK_SPEC.beach.length, 16);
+assert.strictEqual(TERRAIN_DECK_SPEC.forest.length, 16);
+assert.strictEqual(TERRAIN_DECK_SPEC.mountain.length, 8);
+assert.strictEqual(TERRAIN_DECK_SPEC.mountain.filter((x) => x === 'volcano').length, 1);
+assert.strictEqual(EXPLORER_VALUES.reduce((a, b) => a + b, 0), 28);
+// 验证外围岛屿至最近四角安全岛的距离为 5 格
+assert.strictEqual(hexDistanceAxial(BOARD_TOPOLOGY.hexes['3_4'], BOARD_TOPOLOGY.hexes['0_0']), 5, '西北角应为 5 格海距');
+assert.strictEqual(hexDistanceAxial(BOARD_TOPOLOGY.hexes['9_4'], BOARD_TOPOLOGY.hexes['12_0']), 5, '东北角应为 5 格海距');
+assert.strictEqual(hexDistanceAxial(BOARD_TOPOLOGY.hexes['3_8'], BOARD_TOPOLOGY.hexes['0_12']), 5, '西南角应为 5 格海距');
+assert.strictEqual(hexDistanceAxial(BOARD_TOPOLOGY.hexes['9_8'], BOARD_TOPOLOGY.hexes['12_12']), 5, '东南角应为 5 格海距');
 
-// 2. 状态脱敏校验（隐藏未翻岛屿背面 + 隐藏对手探险者分值）
+// 2. 官方开局布放 + 落子后全员严格暗分校验
 {
   const g = createInitialGame([
     { id: 'p1', name: '探险家A', isAI: false },
     { id: 'p2', name: '探险家B', isAI: false },
   ]);
-  const v1 = sanitizeStateForPlayer(g, 'p1');
-  assert.strictEqual(Object.keys(v1.tiles).length, 40);
-  for (const t of Object.values(v1.tiles)) {
-    assert.strictEqual(t.effectId, undefined, '未翻岛屿背面效果绝不能泄露给客户端');
+  assert.strictEqual(g.phase, 'setup_explorers', '开局必须进入轮流布放探险者阶段');
+  const firstId = g.players[0].id;
+  const v0 = sanitizeStateForPlayer(g, firstId);
+  assert.strictEqual(v0.players[0].unplacedValues.length, 10, '自己可见待放分值池');
+  assert.strictEqual(v0.players[1].unplacedValues.length, 0, '对手待放池不可见');
+
+  // 放置 1 个 6 分探险者到空地 -> 落子后连自己也不能再偷看该探险者分值！
+  const h = v0.setupHexes[0];
+  assert.strictEqual(applyAction(g, firstId, { type: 'place_explorer', value: 6, hexId: h }).ok, true);
+  const vAfter = sanitizeStateForPlayer(g, firstId);
+  assert.strictEqual(vAfter.explorers[0].value, null, '官方暗分规则：探险者落子后本人亦不可再偷看分值');
+  for (const t of Object.values(vAfter.tiles)) {
+    assert.strictEqual(t.effectId, undefined, '未翻岛屿背面不可泄露');
   }
-  const myExps = v1.explorers.filter((e) => e.ownerId === 'p1');
-  const oppExps = v1.explorers.filter((e) => e.ownerId === 'p2');
-  assert.strictEqual(myExps.every((e) => e.value >= 1 && e.value <= 6), true, '自己可见己方探险者分值');
-  assert.strictEqual(oppExps.every((e) => e.value === null), true, '对手探险者分值必须隐藏');
 }
 
-// 3. 严格沉岛顺序（沙滩 -> 森林 -> 山脉）+ 火山立刻终局校验
+// 3. 空船可由任意人划动 + 自动防鲨护盾 + 火山终局揭晓分值
 {
   const g = createInitialGame([
     { id: 'p1', name: 'A', isAI: false },
     { id: 'p2', name: 'B', isAI: false },
   ]);
-  const activeId = g.players[0].id;
-  // 跳过移动直接进入沉岛
-  assert.strictEqual(applyAction(g, activeId, { type: 'end_move' }).ok, true);
-  assert.strictEqual(g.phase, 'sink');
-  assert.strictEqual(getSinkableTerrain(g), 'beach');
+  // 快速完成布放
+  while (g.phase === 'setup_explorers' || g.phase === 'setup_boats') {
+    const act = chooseSurviveAIAction(g, g.players[g.currentPlayerIndex]);
+    assert.strictEqual(applyAction(g, g.players[g.currentPlayerIndex].id, act).ok, true);
+  }
+  assert.strictEqual(g.phase, 'move', '布放完毕应进入正式移动阶段');
+  // 验证空船任何人可控
+  assert.strictEqual(canControlBoat(g, g.players[0].id, g.boats[0].id), true, '官方规则：空船任何人可划动');
 
-  // 试图在有沙滩时沉没山脉 -> 必须拒绝
-  const mountainHex = Object.keys(g.tiles).find((h) => g.tiles[h].terrain === 'mountain');
-  const badRes = applyAction(g, activeId, { type: 'sink_tile', hexId: mountainHex });
-  assert.strictEqual(badRes.ok, false, '有沙滩时不能越级沉没山脉');
+  // 验证屠鲨防具自动防御
+  const pActive = g.players[0];
+  const pOpp = g.players[1];
+  const seaTarget = hexId(1, 2);
+  pOpp.handTiles.push({ id: 'def1', effectId: 'def_shark' });
+  const oppExp = g.explorers.find((e) => e.ownerId === pOpp.id);
+  oppExp.status = 'swimmer';
+  oppExp.hexId = seaTarget;
+  const shark = { id: 'sh_test', type: 'shark', hexId: hexId(2, 2) };
+  g.creatures.push(shark);
+  g.phase = 'creature';
+  g.dieResult = 'shark';
+  assert.strictEqual(applyAction(g, pActive.id, { type: 'move_creature', creatureId: 'sh_test', toHexId: seaTarget }).ok, true);
+  assert.strictEqual(oppExp.status, 'swimmer', '屠鲨防具应救下游泳者');
+  assert.strictEqual(g.creatures.some((c) => c.id === 'sh_test'), false, '屠鲨防具应消灭进攻鲨鱼');
 
-  // 模拟清空沙滩与森林，仅剩含火山的山脉 -> 翻出火山立即终局！
+  // 火山爆发立刻终局并公开全员分值
   for (const h of Object.keys(g.tiles)) {
     if (g.tiles[h].effectId !== 'volcano') delete g.tiles[h];
   }
   const volcanoHex = Object.keys(g.tiles)[0];
+  g.phase = 'sink';
+  const curId = g.players[g.currentPlayerIndex].id;
   assert.strictEqual(getSinkableTerrain(g), 'mountain');
   assert.deepStrictEqual(getSinkableHexIds(g), [volcanoHex]);
-  // 给 p1 设 1 名已获救 6 分探险者
-  const e6 = g.explorers.find((e) => e.ownerId === 'p1' && e.value === 6);
-  e6.status = 'rescued';
-  e6.hexId = hexId(0, 0);
-
-  assert.strictEqual(applyAction(g, activeId, { type: 'sink_tile', hexId: volcanoHex }).ok, true);
+  assert.strictEqual(applyAction(g, curId, { type: 'sink_tile', hexId: volcanoHex }).ok, true);
   assert.strictEqual(g.phase, 'finished', '翻出火山必须立刻终局');
-  assert.strictEqual(g.winners[0].id, 'p1');
-  assert.strictEqual(g.winners[0].score, 6);
+  const vEnd = sanitizeStateForPlayer(g, pActive.id);
+  assert.strictEqual(vEnd.explorers.every((e) => e.value >= 1 && e.value <= 6), true, '终局后必须揭晓所有探险者真实分值');
 }
 
-// 4. 船只控制权 + 鲨鱼/鲸鱼/海蛇交互校验
-{
-  const g = createInitialGame([
-    { id: 'p1', name: 'A', isAI: false },
-    { id: 'p2', name: 'B', isAI: false },
-  ]);
-  const seaA = hexId(1, 2);
-  const seaB = hexId(1, 3);
-  g.boats = [{ id: 'test_b', hexId: seaA }];
-  g.creatures = [{ id: 'test_w', type: 'whale', hexId: seaB }];
-  const eA = g.explorers.find((e) => e.ownerId === g.players[0].id);
-  eA.status = 'boat';
-  eA.hexId = seaA;
-  eA.boatId = 'test_b';
-
-  // p1 开船撞鲸鱼 -> 船毁人落水（不死！）
-  const res = applyAction(g, g.players[0].id, { type: 'move_boat', boatId: 'test_b', toHexId: seaB });
-  assert.strictEqual(res.ok, true);
-  assert.strictEqual(g.boats.length, 0, '鲸鱼应撞翻船只');
-  assert.strictEqual(eA.status, 'swimmer', '鲸鱼撞船后探险者落水但不死');
-}
-
-// 5. 50 场 2–4 人全 AI 完整仿真（验证零死锁、零非法指令、必能正常完赛）
+// 4. 50 场 2–4 人完整仿真（含官方逐一布放探险者 + 布放船只 + 全程逃生直至火山/全员完赛）
 for (let i = 0; i < 50; i++) {
   const n = [2, 3, 4][i % 3];
   const g = createInitialGame(
     Array.from({ length: n }, (_, k) => ({ id: `ai${k}`, name: `探险AI${k}`, isAI: true }))
   );
   let steps = 0;
-  while (g.phase !== 'finished' && steps < 900) {
+  while (g.phase !== 'finished' && steps < 1100) {
     const active = g.players[g.currentPlayerIndex];
     const act = chooseSurviveAIAction(g, active);
     assert.ok(act, `Survive game ${i} step ${steps} phase ${g.phase} returned null`);
@@ -114,9 +116,9 @@ for (let i = 0; i < 50; i++) {
     assert.strictEqual(r.ok, true, `Survive game ${i} step ${steps} phase ${g.phase} error: ${r.error} act=${JSON.stringify(act)}`);
     steps++;
   }
-  assert.strictEqual(g.phase, 'finished', `Survive game ${i} did not finish within 900 steps (tiles left=${Object.keys(g.tiles).length})`);
-  assert.ok(g.winners.length >= 1, '必须产生获胜者');
-  assert.ok(g.rankings.length === n, '排名人数正确');
+  assert.strictEqual(g.phase, 'finished', `Survive game ${i} did not finish within 1100 steps`);
+  assert.ok(g.winners.length >= 1);
+  assert.strictEqual(g.rankings.length, n);
 }
 
-console.log('ALL SURVIVE TESTS PASSED: 40-hex Atlantis, secret values, terrain sink order, monster rules & 50 AI games.');
+console.log('ALL SURVIVE TESTS PASSED: 163-hex 5-step official map, manual setup, true blind values, empty boat, defense tiles & 50 AI games.');

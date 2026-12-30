@@ -45,8 +45,8 @@ function startRound(game, starterIndex) {
 }
 
 function createInitialGame(playersInput) {
-  if (!Array.isArray(playersInput) || playersInput.length < 2 || playersInput.length > 4) {
-    throw new Error('游戏人数必须为 2 至 4 人');
+  if (!Array.isArray(playersInput) || playersInput.length < 2 || playersInput.length > 6) {
+    throw new Error('游戏人数必须为 2 至 6 人');
   }
   const players = shuffle(playersInput.map((p) => ({ ...p }))).map((p, seat) => ({
     id: p.id,
@@ -135,7 +135,7 @@ function finalizeGame(game, winnerPlayer) {
   addLog(game, 'finish', `终局结算！${sorted[0].name} 赢得整场胜利！`);
 }
 
-function loseDiscAndCheck(game, player, discType) {
+function loseDiscAndCheck(game, player, discType, nextStarterId = null) {
   if (discType === 'flower' && player.poolFlowers > 0) player.poolFlowers -= 1;
   else if (discType === 'skull' && player.poolSkulls > 0) player.poolSkulls -= 1;
   else if (player.poolFlowers > 0) player.poolFlowers -= 1;
@@ -152,10 +152,18 @@ function loseDiscAndCheck(game, player, discType) {
     finalizeGame(game, survivors[0]);
     return;
   }
-  game.nextStarterIndex = game.players.findIndex((p) => p.id === player.id);
-  if (!player.alive) {
-    game.nextStarterIndex = game.players.findIndex((p) => p.alive);
+  // 官方规则：踩中对手骷髅由该骷髅主人下轮先手；踩中自己骷髅由挑战者先手（若出局则顺延下位存活者）
+  const preferredId = nextStarterId || player.id;
+  let idx = game.players.findIndex((p) => p.id === preferredId && p.alive);
+  if (idx === -1) {
+    const baseIdx = game.players.findIndex((p) => p.id === preferredId);
+    const n = game.players.length;
+    for (let step = 1; step <= n; step++) {
+      const cand = ((baseIdx >= 0 ? baseIdx : 0) + step) % n;
+      if (game.players[cand].alive) { idx = cand; break; }
+    }
   }
+  game.nextStarterIndex = idx >= 0 ? idx : game.players.findIndex((p) => p.alive);
   game.phase = 'round_end';
 }
 
@@ -348,18 +356,18 @@ function applyAction(game, playerId, action) {
 
     if (isSelfSkull) {
       if (active.poolFlowers + active.poolSkulls <= 1) {
-        loseDiscAndCheck(game, active, active.poolSkulls > 0 ? 'skull' : 'flower');
+        loseDiscAndCheck(game, active, active.poolSkulls > 0 ? 'skull' : 'flower', active.id);
       } else {
         game.phase = 'discard_own';
       }
     } else {
-      // 盲抽挑战者自己的圆盘池，随机失去 1 张
+      // 盲抽挑战者自己的圆盘池，随机失去 1 张；官方规则下轮由骷髅主人 target 先手！
       const bag = [];
       for (let i = 0; i < active.poolFlowers; i++) bag.push('flower');
       for (let i = 0; i < active.poolSkulls; i++) bag.push('skull');
       const lostType = bag[Math.floor(Math.random() * bag.length)] || 'flower';
-      addLog(game, 'discard', `${active.name} 被随机抽弃 1 张${lostType === 'flower' ? '玫瑰' : '骷髅'}。`);
-      loseDiscAndCheck(game, active, lostType);
+      addLog(game, 'discard', `${active.name} 被随机抽弃 1 张${lostType === 'flower' ? '玫瑰' : '骷髅'}，下轮由 ${target.name} 先手。`);
+      loseDiscAndCheck(game, active, lostType, target.id);
     }
     return { ok: true };
   }

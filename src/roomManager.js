@@ -3,8 +3,22 @@
 const crypto = require('crypto');
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const AI_NAMES = ['达·芬奇', '米开朗基罗', '拉斐尔', '波提切利', '美第奇管家'];
-const VALID_GAMES = ['gem-merchant', 'for-sale', 'love-letter', 'skull', 'azul', 'take6', 'modern-art', 'abraca', 'survive'];
+const AI_NAMES = [
+  '达·芬奇', '米开朗基罗', '拉斐尔', '波提切利', '美第奇管家',
+  '伽利略', '哥伦布', '马可·波罗', '维瓦尔第',
+];
+const GAME_SPECS = {
+  'gem-merchant': { min: 2, max: 4 },
+  'for-sale':     { min: 2, max: 6 },
+  'love-letter':  { min: 2, max: 4 },
+  'skull':        { min: 2, max: 6 },
+  'azul':         { min: 2, max: 4 },
+  'take6':        { min: 2, max: 10 },
+  'modern-art':   { min: 2, max: 5 },
+  'abraca':       { min: 2, max: 5 },
+  'survive':      { min: 2, max: 4 },
+};
+const VALID_GAMES = Object.keys(GAME_SPECS);
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000; // 6 小时无活动清理
 
 class RoomManager {
@@ -33,17 +47,19 @@ class RoomManager {
     return clean || fallback;
   }
 
-  createRoom({ hostName, maxPlayers = 4, gameType = 'gem-merchant', socketId }) {
+  createRoom({ hostName, gameType = 'gem-merchant', socketId }) {
     this.cleanupExpired();
     const code = this.generateRoomCode();
-    const clampedMax = Math.min(4, Math.max(2, Number(maxPlayers) || 4));
     const validType = VALID_GAMES.includes(gameType) ? gameType : 'gem-merchant';
+    const spec = GAME_SPECS[validType];
+    const clampedMax = spec.max;
     const playerId = 'p_' + crypto.randomBytes(6).toString('hex');
     const token = this.generateToken();
 
     const room = {
       code,
       hostId: playerId,
+      minPlayers: spec.min,
       maxPlayers: clampedMax,
       gameType: validType,
       status: 'waiting', // 'waiting' | 'playing' | 'finished'
@@ -166,7 +182,8 @@ class RoomManager {
     if (!room) return { ok: false, error: '房间不存在' };
     if (room.hostId !== requesterId) return { ok: false, error: '只有房主可以修改人数上限' };
     if (room.status !== 'waiting') return { ok: false, error: '游戏开始后无法修改人数' };
-    const n = Math.min(4, Math.max(2, Number(maxPlayers) || 4));
+    const spec = GAME_SPECS[room.gameType] || { min: 2, max: 4 };
+    const n = Math.min(spec.max, Math.max(spec.min, Number(maxPlayers) || spec.max));
     if (n < room.members.length) {
       return { ok: false, error: '人数上限不能小于当前已在座人数' };
     }
@@ -183,7 +200,13 @@ class RoomManager {
     if (!VALID_GAMES.includes(gameType)) {
       return { ok: false, error: '不支持的游戏类型' };
     }
+    const spec = GAME_SPECS[gameType];
+    if (room.members.length > spec.max) {
+      return { ok: false, error: `当前房间已有 ${room.members.length} 人，超过该游戏上限（${spec.max} 人），请先移除多余成员` };
+    }
     room.gameType = gameType;
+    room.minPlayers = spec.min;
+    room.maxPlayers = spec.max;
     room.updatedAt = Date.now();
     return { ok: true, room };
   }
@@ -237,10 +260,12 @@ class RoomManager {
   }
 
   serializeRoomLobby(room) {
+    const spec = GAME_SPECS[room.gameType] || { min: 2, max: 4 };
     return {
       code: room.code,
       hostId: room.hostId,
-      maxPlayers: room.maxPlayers,
+      minPlayers: room.minPlayers || spec.min,
+      maxPlayers: room.maxPlayers || spec.max,
       gameType: room.gameType || 'gem-merchant',
       status: room.status,
       members: room.members.map((m) => ({
@@ -278,4 +303,4 @@ class RoomManager {
   }
 }
 
-module.exports = { RoomManager };
+module.exports = { RoomManager, GAME_SPECS };

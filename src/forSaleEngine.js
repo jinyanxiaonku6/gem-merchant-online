@@ -75,11 +75,14 @@ function dealSellingRound(game) {
 }
 
 function createInitialGame(playersInput) {
-  if (!Array.isArray(playersInput) || playersInput.length < 2 || playersInput.length > 4) {
-    throw new Error('游戏人数必须为 2 至 4 人');
+  if (!Array.isArray(playersInput) || playersInput.length < 2 || playersInput.length > 6) {
+    throw new Error('游戏人数必须为 2 至 6 人');
   }
   const n = playersInput.length;
-  const removeCount = n === 4 ? 2 : n === 3 ? 6 : 10;
+  // 官方规则：3人移6张(8轮)、4人移2张(7轮)、5-6人移0张(6/5轮)；2人适配移10张(10轮)
+  const removeCount = n >= 5 ? 0 : n === 4 ? 2 : n === 3 ? 6 : 10;
+  // 官方初始资金：3-4人 $18k（2人适配 $18k），5-6人 $14k
+  const startCash = n >= 5 ? 14 : 18;
   const totalRounds = (30 - removeCount) / n;
 
   const propertyDeck = shuffle(PROPERTY_CARDS).slice(0, 30 - removeCount);
@@ -90,7 +93,7 @@ function createInitialGame(playersInput) {
     name: p.name,
     isAI: Boolean(p.isAI),
     seat,
-    cash: 18, // 单位 $1k，标准初始 $18,000
+    cash: startCash,
     currentBid: 0,
     passedThisRound: false,
     properties: [],
@@ -123,7 +126,7 @@ function createInitialGame(playersInput) {
         stage: 'bidding',
         round: 1,
         type: 'system',
-        text: `房地产大亨开局！${n} 位玩家，每人 $18k 现金，共 ${totalRounds} 轮买房 + ${totalRounds} 轮卖房。`,
+        text: `房地产大亨开局！${n} 位玩家，每人 $${startCash}k 现金，共 ${totalRounds} 轮买房 + ${totalRounds} 轮卖房。`,
         at: Date.now(),
       },
     ],

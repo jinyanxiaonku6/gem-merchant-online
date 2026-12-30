@@ -5,7 +5,7 @@ const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
 
-const { RoomManager } = require('./src/roomManager');
+const { RoomManager, GAME_SPECS } = require('./src/roomManager');
 const gemEngine = require('./src/gameEngine');
 const { chooseAIAction: chooseGemAI } = require('./src/ai');
 const forSaleEngine = require('./src/forSaleEngine');
@@ -63,7 +63,10 @@ app.get('/health', (_req, res) => {
 app.get('/api/meta', (_req, res) => {
   res.json({
     name: '方寸桌游局',
-    games: Object.entries(GAMES).map(([id, g]) => ({ id, name: g.name, min: 2, max: 4 })),
+    games: Object.entries(GAMES).map(([id, g]) => {
+      const spec = GAME_SPECS[id] || { min: 2, max: 4 };
+      return { id, name: g.name, min: spec.min, max: spec.max };
+    }),
   });
 });
 
@@ -242,7 +245,8 @@ function scheduleNext(room) {
   const current = room.game.players[room.game.currentPlayerIndex];
   if (!current || !current.isAI) return;
 
-  const delay = gt === 'survive' ? 680 : gt === 'skull' ? 950 : gt === 'love-letter' ? 1050 : gt === 'azul' ? 850 : 880;
+  const isSurviveSetup = gt === 'survive' && (room.game.phase === 'setup_explorers' || room.game.phase === 'setup_boats');
+  const delay = isSurviveSetup ? 180 : gt === 'survive' ? 680 : gt === 'skull' ? 950 : gt === 'love-letter' ? 1050 : gt === 'azul' ? 850 : 880;
   room.aiTimer = setTimeout(() => {
     room.aiTimer = null;
     if (!room.game || room.game.phase === 'finished') return;
@@ -275,7 +279,6 @@ io.on('connection', (socket) => {
       }
       const { room, playerId, token } = rooms.createRoom({
         hostName: payload.name,
-        maxPlayers: payload.maxPlayers,
         gameType: payload.gameType,
         socketId: socket.id,
       });

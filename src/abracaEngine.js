@@ -2,7 +2,7 @@
 
 // 8 种法术，编号 = 全副总张数（1+2+...+8 = 36）
 const SPELLS = {
-  1: { value: 1, name: '古代巨龙', count: 1, short: '其他所有对手各扣 1–3 血（猜错自扣 1 血）' },
+  1: { value: 1, name: '古代巨龙', count: 1, short: '其他所有对手各扣 1–3 血（喊错反噬自扣 1–3 血！）' },
   2: { value: 2, name: '黑暗幽灵', count: 2, short: '其他所有对手各扣 1 血，你自己回 1 血' },
   3: { value: 3, name: '甜蜜梦境', count: 3, short: '掷骰回复 1–3 血（上限 6）' },
   4: { value: 4, name: '猫头鹰',   count: 4, short: '偷看并收藏 1 张秘密石（赢局额外 +1 分）' },
@@ -69,8 +69,8 @@ function startSubRound(game, starterIndex) {
 }
 
 function createInitialGame(playersInput) {
-  if (!Array.isArray(playersInput) || playersInput.length < 2 || playersInput.length > 4) {
-    throw new Error('游戏人数必须为 2 至 4 人');
+  if (!Array.isArray(playersInput) || playersInput.length < 2 || playersInput.length > 5) {
+    throw new Error('游戏人数必须为 2 至 5 人');
   }
   const players = shuffle(playersInput.map((p) => ({ ...p }))).map((p, seat) => ({
     id: p.id,
@@ -143,14 +143,24 @@ function concludeSubRound(game, reason, heroId) {
   const details = [];
   for (const p of game.players) {
     let add = 0;
+    let secretBonus = 0;
     if (reason === 'empty_hand') {
       if (p.id === heroId) add = 3;
-    } else {
-      // 有玩家归 0 血
-      if (p.id === heroId && p.hp > 0) add = 3;
-      else if (p.hp > 0) add = 1;
+      // 存活者均可兑现已偷看的猫头鹰秘密石（+1分/块）
+      if (p.hp > 0) secretBonus = p.secretCount;
+    } else if (reason === 'ko') {
+      // 官方规则：击倒对手者 +3，其余存活者 +1；阵亡者（0血）本局得 0 分（含秘密石归零）
+      if (p.hp > 0) {
+        add = p.id === heroId ? 3 : 1;
+        secretBonus = p.secretCount;
+      }
+    } else if (reason === 'self_ko') {
+      // 官方规则：施法自爆阵亡时无击杀者，所有存活者各得 +1 分 + 各自秘密石分；自爆者 0 分
+      if (p.hp > 0) {
+        add = 1;
+        secretBonus = p.secretCount;
+      }
     }
-    const secretBonus = p.secretCount;
     const gain = add + secretBonus;
     p.score += gain;
     details.push({ name: p.name, hp: p.hp, base: add, secret: secretBonus, gain, total: p.score });
@@ -158,7 +168,11 @@ function concludeSubRound(game, reason, heroId) {
 
   game.lastRoundSummary = {
     round: game.round,
-    reason: reason === 'empty_hand' ? '有玩家施放清空了 5 块法术石！' : '有玩家生命值归 0！',
+    reason: reason === 'empty_hand'
+      ? '有玩家施放清空了 5 块法术石！'
+      : reason === 'self_ko'
+        ? '有玩家出包自爆生命归 0！'
+        : '有玩家被法术击倒生命归 0！',
     details,
   };
   addLog(game, 'round_win', `第 ${game.round} 局结算：${details.map((d) => `${d.name}+${d.gain}分`).join(' · ')}`);
@@ -210,12 +224,18 @@ function applyAction(game, playerId, action) {
 
   const idx = actor.hand.findIndex((s) => s.value === val);
   if (idx === -1) {
-    // 出包自爆！
-    damagePlayer(game, actor, 1);
-    addLog(game, 'boom', `出包啦！${actor.name} 喊了「${val} ${SPELLS[val].name}」但手里没有，自爆 -1 血（剩 ${actor.hp}）！`);
+    // 官方规则：喊错「1 古代巨龙」须掷骰自扣 1–3 血；喊错其余法术自扣 1 血！
+    const selfDmg = val === 1 ? rollD3() : 1;
+    damagePlayer(game, actor, selfDmg);
+    addLog(
+      game,
+      'boom',
+      val === 1
+        ? `巨龙反噬！${actor.name} 喊错「1 古代巨龙」，掷骰自扣 ${selfDmg} 血（剩 ${actor.hp}）！`
+        : `出包啦！${actor.name} 喊了「${val} ${SPELLS[val].name}」但手里没有，自爆 -1 血（剩 ${actor.hp}）！`
+    );
     if (actor.hp <= 0) {
-      const killer = game.players[(game.currentPlayerIndex + 1) % game.players.length];
-      concludeSubRound(game, 'ko', killer.id);
+      concludeSubRound(game, 'self_ko', null);
       return { ok: true };
     }
     refillAndAdvance(game, actor);

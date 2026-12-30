@@ -29,7 +29,7 @@ function shuffle(arr) {
 function addLog(game, type, text) {
   const entry = { id: game.nextLogId++, round: game.round, type, text, at: Date.now() };
   game.log.push(entry);
-  if (game.log.length > 70) game.log.splice(0, game.log.length - 70);
+  if (game.log.length > 80) game.log.splice(0, game.log.length - 80);
   game.lastAction = entry;
 }
 
@@ -44,10 +44,12 @@ function createInitialGame(playersInput) {
     isAI: Boolean(p.isAI),
     seat,
     color: PLAYER_COLORS[seat % PLAYER_COLORS.length],
-    handTiles: [], // 保留在手中的绿色行动板块 { id, effectId }
+    unplacedValues: EXPLORER_VALUES.slice(), // [6,5,4,3,3,2,2,1,1,1] 官方逐一布放池
+    unplacedBoats: 2,                         // 官方每人 2 艘初始船
+    handTiles: [],                            // 暗藏手中的红色行动/防御板块
   }));
 
-  // 1. 生成 40 块地形板块（16沙滩 + 16森林 + 8山脉）随机铺到 40 个岛屿格
+  // 1. 生成 40 块地形板块（16沙滩 + 16森林 + 8山脉）随机铺满 40 个岛屿格
   const rawTiles = [];
   let tileSeq = 1;
   for (const terrain of TERRAIN_TIERS) {
@@ -66,56 +68,14 @@ function createInitialGame(playersInput) {
     tiles[shuffledLandIds[i]] = shuffledTiles[i];
   }
 
-  // 2. 放置 5 条初始海蛇
+  // 2. 放置 5 条官方初始海蛇
   const creatures = [];
   let creatureSeq = 1;
-  const serpentHexSet = new Set();
   for (const c of INITIAL_SERPENT_COORDS) {
-    const hId = hexId(c.col, c.row);
-    serpentHexSet.add(hId);
     creatures.push({
       id: `cr_${creatureSeq++}`,
       type: 'serpent',
-      hexId: hId,
-    });
-  }
-
-  // 3. 为每位玩家自动在岛屿上分散放置 10 名探险者（1格最多1人，开局零繁琐）
-  const explorers = [];
-  let expSeq = 1;
-  const availableLand = shuffle(BOARD_TOPOLOGY.landIds);
-  let landCursor = 0;
-  for (const p of players) {
-    const vals = shuffle(EXPLORER_VALUES);
-    for (const v of vals) {
-      const hId = availableLand[landCursor % availableLand.length];
-      landCursor++;
-      explorers.push({
-        id: `ex_${expSeq++}`,
-        ownerId: p.id,
-        value: v,
-        hexId: hId,
-        status: 'land', // 'land' | 'swimmer' | 'boat' | 'rescued' | 'dead'
-        boatId: null,
-      });
-    }
-  }
-
-  // 4. 为每位玩家在海岸相邻海域放置 2 艘初始空船（避开中央海湾和海蛇格）
-  const coastalSea = shuffle(
-    BOARD_TOPOLOGY.seaIds.filter((sId) => {
-      if (serpentHexSet.has(sId)) return false;
-      const node = BOARD_TOPOLOGY.hexes[sId];
-      return node.neighbors.some((nb) => Boolean(tiles[nb]));
-    })
-  );
-  const boats = [];
-  let boatSeq = 1;
-  const boatCountInit = Math.min(players.length * 2, coastalSea.length, MAX_BOATS_ON_BOARD);
-  for (let i = 0; i < boatCountInit; i++) {
-    boats.push({
-      id: `bt_${boatSeq++}`,
-      hexId: coastalSea[i],
+      hexId: hexId(c.col, c.row),
     });
   }
 
@@ -123,20 +83,22 @@ function createInitialGame(playersInput) {
     gameType: 'survive',
     startedAt: Date.now(),
     round: 1,
-    phase: 'move', // 'move' | 'hand_monster' | 'sink' | 'creature' | 'finished'
+    // 官方完整流程：'setup_explorers' -> 'setup_boats' -> 'move' | 'hand_monster' | 'sink' | 'creature' | 'finished'
+    phase: 'setup_explorers',
     currentPlayerIndex: 0,
     movesLeft: 3,
-    swimmerMovedCounts: {}, // explorerId -> 本回合已游步数（默认上限1，顺风扬帆可+1）
+    swimmerMovedCounts: {},
     swimmerMaxSteps: 1,
     usedHandTileThisTurn: false,
-    pendingHandEffect: null, // { tileId, effectId, allowedTypes, maxSteps, anyEmptySea }
-    dieResult: null, // 'shark' | 'whale' | 'serpent'
-    lastEvent: null, // 最近一次沉岛翻出的背面事件说明
-    tiles, // hexId -> { tileId, terrain, effectId }
-    explorers,
-    boats,
+    pendingHandEffect: null,
+    dieResult: null,
+    lastEvent: null,
+    tiles,
+    explorers: [],
+    boats: [],
     creatures,
-    nextBoatSeq: boatSeq,
+    nextExplorerSeq: 1,
+    nextBoatSeq: 1,
     nextCreatureSeq: creatureSeq,
     players,
     winners: [],
@@ -149,7 +111,7 @@ function createInitialGame(playersInput) {
   addLog(
     game,
     'system',
-    `逃离绝命岛开局！${players.length} 支探险队已登陆亚特兰蒂斯（40 块岛屿 · 5 条海蛇巡游），由 ${players[0].name} 先手撤离！`
+    `逃离绝命岛开局！${players.length} 支探险队进入【官方布放阶段】：轮流挑选分值（1–6）将 10 名探险者放到空岛屿上（落地后分值彻底隐藏，请牢记高分位置！）。`
   );
   return game;
 }
@@ -187,10 +149,24 @@ function getSwimmersAtHex(game, hId) {
   return game.explorers.filter((e) => e.status === 'swimmer' && e.hexId === hId);
 }
 
-// 官方船权规则：船上人数最多（或并列最多）的玩家才能开船；空船不可移动
+function getSetupLandHexIds(game) {
+  const occupied = new Set(game.explorers.filter((e) => e.status === 'land').map((e) => e.hexId));
+  return Object.keys(game.tiles).filter((hId) => !occupied.has(hId));
+}
+
+function getSetupBoatHexIds(game) {
+  return BOARD_TOPOLOGY.seaIds.filter((sId) => {
+    if (getBoatAtHex(game, sId).length > 0) return false;
+    if (getCreaturesAtHex(game, sId).length > 0) return false;
+    const node = BOARD_TOPOLOGY.hexes[sId];
+    return node.neighbors.some((nb) => Boolean(game.tiles[nb]));
+  });
+}
+
+// 官方船权规则：空船任何人可划动；载人船由船上人数最多（或并列最多）的玩家控制
 function canControlBoat(game, playerId, boatId) {
   const passengers = getBoatPassengers(game, boatId);
-  if (passengers.length === 0) return false;
+  if (passengers.length === 0) return true;
   const counts = {};
   let maxC = 0;
   for (const e of passengers) {
@@ -200,7 +176,6 @@ function canControlBoat(game, playerId, boatId) {
   return (counts[playerId] || 0) === maxC && maxC > 0;
 }
 
-// 当前合法可沉没的最低层级（beach -> forest -> mountain）
 function getSinkableTerrain(game) {
   const vals = Object.values(game.tiles);
   for (const t of TERRAIN_TIERS) {
@@ -223,10 +198,8 @@ function getTerrainCounts(game) {
   return counts;
 }
 
-// 获取某海怪按 BFS 在海域中 1..maxSteps 步内可达格（经过有猎物的格可停下进攻）
 function getCreatureReachableHexes(game, creature, maxSteps, anyEmptySea = false) {
   if (anyEmptySea) {
-    // 「海怪退散」：可传到任意无船、无探险者、无其他海怪的空海域格
     return Object.keys(BOARD_TOPOLOGY.hexes).filter((hId) => {
       if (!isSeaHex(game, hId) || hId === creature.hexId) return false;
       if (getBoatAtHex(game, hId).length > 0) return false;
@@ -247,8 +220,14 @@ function getCreatureReachableHexes(game, creature, maxSteps, anyEmptySea = false
         if (visited.has(nb) || !isSeaHex(game, nb)) continue;
         visited.add(nb);
         reachable.push(nb);
-        // 若海怪遇目标进攻，一般可在此停下，但也允许继续穿过空海
-        next.push(nb);
+        // 官方规则：海怪踏入有攻击目标的格时发动攻击并停止，不能穿过有猎物的格继续追击
+        const hasSwimmer = getSwimmersAtHex(game, nb).length > 0;
+        const hasBoat = getBoatAtHex(game, nb).length > 0;
+        const stopsHere =
+          (creature.type === 'shark' && hasSwimmer) ||
+          (creature.type === 'whale' && hasBoat) ||
+          (creature.type === 'serpent' && (hasSwimmer || hasBoat));
+        if (!stopsHere) next.push(nb);
       }
     }
     frontier = next;
@@ -256,7 +235,11 @@ function getCreatureReachableHexes(game, creature, maxSteps, anyEmptySea = false
   return reachable;
 }
 
-// 计算某玩家当前某名探险者的全部合法单步移动目标
+// 官方移动规则：
+// 1. 陆地 -> 相邻陆地 / 相邻海域（有空位船直接登船，否则落水成游泳者）
+// 2. 一旦离开陆地，永不可再爬回岛屿陆地！
+// 3. 游泳者每回合最多动 1 格（海豚护送可 3 格）：可在同格登船、游向相邻海域、或登相邻安全岛
+// 4. 船上探险者：可登相邻安全岛、换乘相邻空位船、或同格跳水
 function getExplorerLegalTargets(game, playerId, explorer) {
   if (!explorer || explorer.ownerId !== playerId) return [];
   if (explorer.status === 'rescued' || explorer.status === 'dead') return [];
@@ -275,7 +258,6 @@ function getExplorerLegalTargets(game, playerId, explorer) {
         const hasSerpent = getCreaturesAtHex(game, nb).some((c) => c.type === 'serpent');
         const hasShark = getCreaturesAtHex(game, nb).some((c) => c.type === 'shark');
         if (boatsHere.length > 0 && !hasSerpent) {
-          // 优先直接上船（即使格内有鲨鱼，上船依然安全！）
           targets.push({ hexId: nb, mode: 'board', boatId: boatsHere[0].id });
         } else if (!hasSerpent && !hasShark) {
           targets.push({ hexId: nb, mode: 'swim_in', boatId: null });
@@ -287,22 +269,19 @@ function getExplorerLegalTargets(game, playerId, explorer) {
 
   if (explorer.status === 'swimmer') {
     const usedSwim = game.swimmerMovedCounts[explorer.id] || 0;
-    // 同格登船（消耗 1 步，不计入游泳跨格，或计 1 步均可）
-    const sameBoats = getBoatAtHex(game, explorer.hexId).filter((b) => getBoatPassengers(game, b.id).length < BOAT_CAPACITY);
-    for (const b of sameBoats) {
-      targets.push({ hexId: explorer.hexId, mode: 'board_same', boatId: b.id });
-    }
     if (usedSwim < game.swimmerMaxSteps) {
+      // 官方规则：游泳者仅能登上同格救生船，消耗其本回合 1 次游泳移动
+      const sameBoats = getBoatAtHex(game, explorer.hexId).filter((b) => getBoatPassengers(game, b.id).length < BOAT_CAPACITY);
+      for (const b of sameBoats) {
+        targets.push({ hexId: explorer.hexId, mode: 'board_same', boatId: b.id });
+      }
       for (const nb of node.neighbors) {
         if (isSafeHex(nb)) {
           targets.push({ hexId: nb, mode: 'rescue', boatId: null });
         } else if (isSeaHex(game, nb)) {
-          const boatsHere = getBoatAtHex(game, nb).filter((b) => getBoatPassengers(game, b.id).length < BOAT_CAPACITY);
           const hasSerpent = getCreaturesAtHex(game, nb).some((c) => c.type === 'serpent');
           const hasShark = getCreaturesAtHex(game, nb).some((c) => c.type === 'shark');
-          if (boatsHere.length > 0 && !hasSerpent) {
-            targets.push({ hexId: nb, mode: 'board', boatId: boatsHere[0].id });
-          } else if (!hasSerpent && !hasShark) {
+          if (!hasSerpent && !hasShark) {
             targets.push({ hexId: nb, mode: 'swim', boatId: null });
           }
         }
@@ -312,15 +291,18 @@ function getExplorerLegalTargets(game, playerId, explorer) {
   }
 
   if (explorer.status === 'boat') {
-    // 船上探险者：可登临相邻安全岛、登上相邻岛屿陆地、跳入相邻安全海域或同格换船
     for (const nb of node.neighbors) {
       if (isSafeHex(nb)) {
         targets.push({ hexId: nb, mode: 'rescue', boatId: null });
-      } else if (isLandHex(game, nb)) {
-        targets.push({ hexId: nb, mode: 'disembark_land', boatId: null });
+      } else if (isSeaHex(game, nb)) {
+        // 官方允许相邻船只之间「换船 (boat-hopping)」
+        const adjBoats = getBoatAtHex(game, nb).filter((b) => b.id !== explorer.boatId && getBoatPassengers(game, b.id).length < BOAT_CAPACITY);
+        const hasSerpent = getCreaturesAtHex(game, nb).some((c) => c.type === 'serpent');
+        if (adjBoats.length > 0 && !hasSerpent) {
+          targets.push({ hexId: nb, mode: 'boat_hop', boatId: adjBoats[0].id });
+        }
       }
     }
-    // 同格下水（无鲨鱼/海蛇时）
     const hasDanger = getCreaturesAtHex(game, explorer.hexId).some((c) => c.type === 'shark' || c.type === 'serpent');
     if (!hasDanger) {
       targets.push({ hexId: explorer.hexId, mode: 'disembark_water', boatId: null });
@@ -331,7 +313,6 @@ function getExplorerLegalTargets(game, playerId, explorer) {
   return targets;
 }
 
-// 计算某玩家可控船只的合法单步航行目标（相邻海域格，不能驶入已有另一艘船的海域以免拥挤重叠，允许驶入含海怪海域但 UI 警示）
 function getBoatLegalTargets(game, playerId, boat) {
   if (!boat || !canControlBoat(game, playerId, boat.id)) return [];
   const node = BOARD_TOPOLOGY.hexes[boat.hexId];
@@ -339,7 +320,6 @@ function getBoatLegalTargets(game, playerId, boat) {
   const targets = [];
   for (const nb of node.neighbors) {
     if (!isSeaHex(game, nb)) continue;
-    // 为保持棋盘清晰，单格海域最多停靠 1 艘船
     if (getBoatAtHex(game, nb).length > 0) continue;
     const hazards = getCreaturesAtHex(game, nb).map((c) => c.type);
     targets.push({ hexId: nb, hazards });
@@ -347,50 +327,91 @@ function getBoatLegalTargets(game, playerId, boat) {
   return targets;
 }
 
-// ==================== 结算碰撞 & 海怪攻击 ====================
+// ==================== 伤害结算（含防御手牌自动触发 + 详细伤亡名单） ====================
+
+function summarizeOwners(game, list) {
+  const counts = {};
+  for (const e of list) counts[e.ownerId] = (counts[e.ownerId] || 0) + 1;
+  return Object.entries(counts)
+    .map(([pid, cnt]) => {
+      const p = game.players.find((x) => x.id === pid);
+      return `${p ? p.name : '玩家'} ${cnt}人`;
+    })
+    .join('、');
+}
+
+function tryTriggerDefense(game, defenderPlayerIds, defenseEffectId, creature) {
+  for (const pid of defenderPlayerIds) {
+    const p = game.players.find((x) => x.id === pid);
+    if (!p) continue;
+    const idx = p.handTiles.findIndex((t) => t.effectId === defenseEffectId);
+    if (idx !== -1) {
+      p.handTiles.splice(idx, 1);
+      game.creatures = game.creatures.filter((c) => c.id !== creature.id);
+      const effName = TILE_EFFECTS[defenseEffectId].name;
+      return `${p.name} 触发暗藏秘宝【${effName}】，反杀驱逐了${CREATURE_META[creature.type].name}，全员化险为夷！`;
+    }
+  }
+  return null;
+}
 
 function resolveCreatureAttackAtHex(game, creature, hId) {
   const events = [];
   if (creature.type === 'shark') {
     const victims = getSwimmersAtHex(game, hId);
-    for (const v of victims) {
-      v.status = 'dead';
-      v.hexId = null;
-      v.boatId = null;
-    }
     if (victims.length > 0) {
-      events.push(`鲨鱼吞噬了 ${victims.length} 名落水者！`);
+      const defMsg = tryTriggerDefense(game, [...new Set(victims.map((v) => v.ownerId))], 'def_shark', creature);
+      if (defMsg) {
+        events.push(defMsg);
+        return events;
+      }
+      for (const v of victims) {
+        v.status = 'dead';
+        v.hexId = null;
+        v.boatId = null;
+      }
+      events.push(`鲨鱼吞噬了 ${summarizeOwners(game, victims)}！`);
     }
   } else if (creature.type === 'whale') {
     const hitBoats = getBoatAtHex(game, hId);
-    let dumped = 0;
-    for (const b of hitBoats) {
-      const pax = getBoatPassengers(game, b.id);
-      for (const e of pax) {
-        e.status = 'swimmer';
-        e.boatId = null;
-        dumped++;
-      }
-      game.boats = game.boats.filter((x) => x.id !== b.id);
-    }
     if (hitBoats.length > 0) {
-      events.push(`鲸鱼撞翻了 ${hitBoats.length} 艘船，${dumped} 名探险者落水！`);
-      // 若同格恰好有鲨鱼，落水者立即遇害！
+      const allPax = [];
+      for (const b of hitBoats) allPax.push(...getBoatPassengers(game, b.id));
+      if (allPax.length > 0) {
+        const defMsg = tryTriggerDefense(game, [...new Set(allPax.map((v) => v.ownerId))], 'def_whale', creature);
+        if (defMsg) {
+          events.push(defMsg);
+          return events;
+        }
+      }
+      for (const b of hitBoats) {
+        const pax = getBoatPassengers(game, b.id);
+        for (const e of pax) {
+          e.status = 'swimmer';
+          e.boatId = null;
+        }
+        game.boats = game.boats.filter((x) => x.id !== b.id);
+      }
+      events.push(
+        allPax.length > 0
+          ? `鲸鱼撞翻救生船，${summarizeOwners(game, allPax)} 落水！`
+          : '鲸鱼撞毁了 1 艘空船！'
+      );
       const sharkHere = getCreaturesAtHex(game, hId).find((c) => c.type === 'shark');
-      if (sharkHere && dumped > 0) {
+      if (sharkHere && allPax.length > 0) {
         events.push(...resolveCreatureAttackAtHex(game, sharkHere, hId));
       }
     }
   } else if (creature.type === 'serpent') {
     const hitBoats = getBoatAtHex(game, hId);
-    let eaten = 0;
+    const victims = [];
     for (const b of hitBoats) {
       const pax = getBoatPassengers(game, b.id);
       for (const e of pax) {
         e.status = 'dead';
         e.hexId = null;
         e.boatId = null;
-        eaten++;
+        victims.push(e);
       }
       game.boats = game.boats.filter((x) => x.id !== b.id);
     }
@@ -398,17 +419,19 @@ function resolveCreatureAttackAtHex(game, creature, hId) {
     for (const s of swimmers) {
       s.status = 'dead';
       s.hexId = null;
-      eaten++;
+      victims.push(s);
     }
-    if (hitBoats.length > 0 || eaten > 0) {
-      events.push(`海蛇发狂！摧毁 ${hitBoats.length} 艘船并吞噬 ${eaten} 名探险者！`);
+    if (hitBoats.length > 0 || victims.length > 0) {
+      const detail = victims.length > 0 ? `并吞噬了 ${summarizeOwners(game, victims)}！` : '！';
+      events.push(`海蛇袭来，${hitBoats.length > 0 ? `摧毁 ${hitBoats.length} 艘船` : '潜伏突袭'}${detail}`);
     }
   }
   return events;
 }
 
 function checkAllExplorersResolved(game) {
-  return game.explorers.every((e) => e.status === 'rescued' || e.status === 'dead');
+  if (game.phase === 'setup_explorers' || game.phase === 'setup_boats') return false;
+  return game.explorers.length > 0 && game.explorers.every((e) => e.status === 'rescued' || e.status === 'dead');
 }
 
 function finalizeGame(game, reason) {
@@ -452,8 +475,45 @@ function finalizeGame(game, reason) {
   addLog(
     game,
     'finish',
-    `${reason} 最终结算：${game.winners.map((w) => w.name).join('、')} 夺冠（${top.score} 分 · 救出 ${top.rescuedCount} 人）！`
+    `${reason} 探险者底部分值全员揭晓：${game.winners.map((w) => w.name).join('、')} 夺冠（${top.score} 分 · 获救 ${top.rescuedCount} 人）！`
   );
+}
+
+function advanceSetupTurn(game) {
+  const n = game.players.length;
+  if (game.phase === 'setup_explorers') {
+    if (game.players.every((p) => p.unplacedValues.length === 0)) {
+      game.phase = 'setup_boats';
+      game.currentPlayerIndex = 0;
+      addLog(game, 'round', `全员探险者部署完毕（分值已隐匿）！接下来轮流在近海放置每人 2 艘初始救生船。`);
+      return;
+    }
+    for (let step = 1; step <= n; step++) {
+      const idx = (game.currentPlayerIndex + step) % n;
+      if (game.players[idx].unplacedValues.length > 0) {
+        game.currentPlayerIndex = idx;
+        return;
+      }
+    }
+  } else if (game.phase === 'setup_boats') {
+    if (game.players.every((p) => p.unplacedBoats === 0) || getSetupBoatHexIds(game).length === 0) {
+      game.phase = 'move';
+      game.currentPlayerIndex = 0;
+      game.movesLeft = 3;
+      game.swimmerMovedCounts = {};
+      game.swimmerMaxSteps = 1;
+      game.usedHandTileThisTurn = false;
+      addLog(game, 'round', `船只就位，正式大逃亡开始！由 ${game.players[0].name} 先手行动（每回合 3 步移动 → 沉岛 → 海怪骰）。`);
+      return;
+    }
+    for (let step = 1; step <= n; step++) {
+      const idx = (game.currentPlayerIndex + step) % n;
+      if (game.players[idx].unplacedBoats > 0) {
+        game.currentPlayerIndex = idx;
+        return;
+      }
+    }
+  }
 }
 
 function advanceToNextTurn(game) {
@@ -519,46 +579,109 @@ function applyAction(game, playerId, action) {
   const active = game.players[game.currentPlayerIndex];
   if (!active || active.id !== playerId) return { ok: false, error: '尚未轮到你的回合' };
 
-  // 1. 移动阶段（含可选打 1 张手牌）
+  // 0a. 开局布放探险者（官方轮流选分值放空地）
+  if (game.phase === 'setup_explorers') {
+    if (action.type === 'auto_place_one') {
+      const legalLand = getSetupLandHexIds(game);
+      if (!legalLand.length || !active.unplacedValues.length) return { ok: false, error: '没有可放置的探险者或空地' };
+      const val = active.unplacedValues.shift();
+      const targetHex = legalLand[Math.floor(Math.random() * legalLand.length)];
+      game.explorers.push({
+        id: `ex_${game.nextExplorerSeq++}`,
+        ownerId: active.id,
+        value: val,
+        hexId: targetHex,
+        status: 'land',
+        boatId: null,
+      });
+      const tName = TERRAIN_META[game.tiles[targetHex].terrain].name;
+      addLog(game, 'place', `${active.name} 在一块${tName}部署了 1 名探险者（已放 ${10 - active.unplacedValues.length}/10）。`);
+      advanceSetupTurn(game);
+      return { ok: true };
+    }
+    if (action.type !== 'place_explorer') return { ok: false, error: '请选择 1 个探险者分值并点击空岛屿放置' };
+    const val = Number(action.value);
+    const valIdx = active.unplacedValues.indexOf(val);
+    if (valIdx === -1) return { ok: false, error: '你的待部署池中没有该分值的探险者' };
+    const legalLand = getSetupLandHexIds(game);
+    if (!legalLand.includes(action.hexId)) return { ok: false, error: '只能放到尚未占用的空岛屿板块上' };
+
+    active.unplacedValues.splice(valIdx, 1);
+    game.explorers.push({
+      id: `ex_${game.nextExplorerSeq++}`,
+      ownerId: active.id,
+      value: val,
+      hexId: action.hexId,
+      status: 'land',
+      boatId: null,
+    });
+    const tName = TERRAIN_META[game.tiles[action.hexId].terrain].name;
+    // 日志严禁泄露分值，仅公开地形！
+    addLog(game, 'place', `${active.name} 在一块${tName}部署了 1 名探险者（${10 - active.unplacedValues.length}/10）。`);
+    advanceSetupTurn(game);
+    return { ok: true };
+  }
+
+  // 0b. 开局布放初始船只（每人 2 艘，放紧邻陆地的空海域）
+  if (game.phase === 'setup_boats') {
+    if (action.type === 'auto_place_one') {
+      const legalSea = getSetupBoatHexIds(game);
+      if (!legalSea.length || active.unplacedBoats <= 0) return { ok: false, error: '无可放船位置' };
+      const targetHex = legalSea[Math.floor(Math.random() * legalSea.length)];
+      active.unplacedBoats -= 1;
+      game.boats.push({ id: `bt_${game.nextBoatSeq++}`, hexId: targetHex });
+      addLog(game, 'place', `${active.name} 在近海部署了 1 艘初始救生船（${2 - active.unplacedBoats}/2）。`);
+      advanceSetupTurn(game);
+      return { ok: true };
+    }
+    if (action.type !== 'place_boat') return { ok: false, error: '请点击紧邻岛屿的高亮近海格放置救生船' };
+    if (active.unplacedBoats <= 0) return { ok: false, error: '你的初始船只已全部放完' };
+    const legalSea = getSetupBoatHexIds(game);
+    if (!legalSea.includes(action.hexId)) return { ok: false, error: '只能将船放到紧邻岛屿且无海蛇/他船的空海域' };
+
+    active.unplacedBoats -= 1;
+    game.boats.push({ id: `bt_${game.nextBoatSeq++}`, hexId: action.hexId });
+    addLog(game, 'place', `${active.name} 在近海部署了 1 艘初始救生船（${2 - active.unplacedBoats}/2）。`);
+    advanceSetupTurn(game);
+    return { ok: true };
+  }
+
+  // 1. 移动阶段（含可选打 1 张红色行动手牌）
   if (game.phase === 'move') {
     if (action.type === 'play_hand_tile') {
-      if (game.usedHandTileThisTurn) return { ok: false, error: '每回合最多使用 1 张手牌板块' };
+      if (game.usedHandTileThisTurn) return { ok: false, error: '每回合最多主动打出 1 张秘宝板块' };
       const idx = active.handTiles.findIndex((t) => t.id === action.tileId);
       if (idx === -1) return { ok: false, error: '手牌中没有该板块' };
-      const [tile] = active.handTiles.splice(idx, 1);
-      game.usedHandTileThisTurn = true;
+      const tile = active.handTiles[idx];
       const eff = TILE_EFFECTS[tile.effectId];
+      if (eff.kind === 'defense') return { ok: false, error: '防御类秘宝无需主动点击，遇袭时自动生效！' };
+
+      active.handTiles.splice(idx, 1);
+      game.usedHandTileThisTurn = true;
 
       if (tile.effectId === 'action_dolphin') {
         game.movesLeft += 3;
-        addLog(game, 'noble', `${active.name} 打出【${eff.name}】，本回合移动力 +3（当前剩余 ${game.movesLeft} 步）！`);
+        game.swimmerMaxSteps = Math.max(game.swimmerMaxSteps, 3);
+        addLog(game, 'noble', `${active.name} 打出秘宝【${eff.name}】，本回合移动力 +3 且游泳者最多可游 3 格！`);
         return { ok: true };
       }
       if (tile.effectId === 'action_wind') {
-        game.movesLeft += 2;
-        game.swimmerMaxSteps += 1;
-        addLog(game, 'noble', `${active.name} 打出【${eff.name}】，本回合移动力 +2 且游泳者可多游 1 步！`);
+        game.movesLeft += 3;
+        addLog(game, 'noble', `${active.name} 打出秘宝【${eff.name}】，本回合移动力 +3（当前剩 ${game.movesLeft} 步）！`);
         return { ok: true };
       }
-      if (tile.effectId === 'action_shark' || tile.effectId === 'action_whale' || tile.effectId === 'action_relocate') {
-        const allowedTypes =
-          tile.effectId === 'action_shark' ? ['shark'] :
-          tile.effectId === 'action_whale' ? ['whale'] :
-          ['shark', 'whale', 'serpent'];
-        const maxSteps =
-          tile.effectId === 'action_shark' ? 2 :
-          tile.effectId === 'action_whale' ? 3 : 99;
-        const anyEmptySea = tile.effectId === 'action_relocate';
+      if (tile.effectId === 'action_relocate_shark' || tile.effectId === 'action_relocate_whale') {
+        const allowedTypes = tile.effectId === 'action_relocate_shark' ? ['shark'] : ['whale'];
         const candidates = game.creatures.filter(
-          (c) => allowedTypes.includes(c.type) && getCreatureReachableHexes(game, c, maxSteps, anyEmptySea).length > 0
+          (c) => allowedTypes.includes(c.type) && getCreatureReachableHexes(game, c, 99, true).length > 0
         );
         if (candidates.length === 0) {
-          addLog(game, 'system', `${active.name} 打出【${eff.name}】，但海域无可调度目标。`);
+          addLog(game, 'system', `${active.name} 打出【${eff.name}】，但海域当前没有对应海怪。`);
           return { ok: true };
         }
-        game.pendingHandEffect = { tileId: tile.id, effectId: tile.effectId, allowedTypes, maxSteps, anyEmptySea };
+        game.pendingHandEffect = { tileId: tile.id, effectId: tile.effectId, allowedTypes, maxSteps: 99, anyEmptySea: true };
         game.phase = 'hand_monster';
-        addLog(game, 'noble', `${active.name} 打出【${eff.name}】，请选择目标海怪进行调度！`);
+        addLog(game, 'noble', `${active.name} 打出秘宝【${eff.name}】，请选择目标海怪移至空海域！`);
         return { ok: true };
       }
       return { ok: true };
@@ -580,25 +703,27 @@ function applyAction(game, playerId, action) {
       const prevStatus = exp.status;
       game.movesLeft -= 1;
 
-      if (match.mode === 'walk' || match.mode === 'disembark_land') {
+      if (match.mode === 'walk') {
         exp.hexId = match.hexId;
         exp.status = 'land';
         exp.boatId = null;
-        addLog(game, 'place', `${active.name} 的探险者步入岛屿新格（剩 ${game.movesLeft} 步）。`);
+        const tName = TERRAIN_META[game.tiles[match.hexId].terrain].name;
+        addLog(game, 'place', `${active.name} 的探险者步行至相邻${tName}（剩 ${game.movesLeft} 步）。`);
       } else if (match.mode === 'rescue') {
         exp.hexId = match.hexId;
         exp.status = 'rescued';
         exp.boatId = null;
         const safeName = BOARD_TOPOLOGY.hexes[match.hexId].safeName || '安全岛';
-        addLog(game, 'win_prop', `${active.name} 的 1 名探险者成功登上【${safeName}】获救！`);
-      } else if (match.mode === 'board' || match.mode === 'board_same') {
+        addLog(game, 'win_prop', `${active.name} 的 1 名探险者成功登上【${safeName}】永久获救！`);
+      } else if (match.mode === 'board' || match.mode === 'board_same' || match.mode === 'boat_hop') {
         exp.hexId = match.hexId;
         exp.status = 'boat';
         exp.boatId = match.boatId;
-        if (prevStatus === 'swimmer' && match.mode === 'board') {
+        if (prevStatus === 'swimmer') {
           game.swimmerMovedCounts[exp.id] = (game.swimmerMovedCounts[exp.id] || 0) + 1;
         }
-        addLog(game, 'buy', `${active.name} 的探险者成功登船（剩 ${game.movesLeft} 步）。`);
+        const verb = match.mode === 'boat_hop' ? '换乘至相邻救生船' : '登上了救生船';
+        addLog(game, 'buy', `${active.name} 的探险者${verb}（剩 ${game.movesLeft} 步）。`);
       } else if (match.mode === 'swim_in' || match.mode === 'swim') {
         exp.hexId = match.hexId;
         exp.status = 'swimmer';
@@ -606,7 +731,7 @@ function applyAction(game, playerId, action) {
         if (prevStatus === 'swimmer') {
           game.swimmerMovedCounts[exp.id] = (game.swimmerMovedCounts[exp.id] || 0) + 1;
         }
-        addLog(game, 'place', `${active.name} 的探险者游入海域（剩 ${game.movesLeft} 步）。`);
+        addLog(game, 'place', `${active.name} 的探险者${prevStatus === 'land' ? '下海游泳' : '在海中游进 1 格'}（剩 ${game.movesLeft} 步）。`);
       } else if (match.mode === 'disembark_water') {
         exp.status = 'swimmer';
         exp.boatId = null;
@@ -636,7 +761,6 @@ function applyAction(game, playerId, action) {
       const pax = getBoatPassengers(game, boat.id);
       for (const e of pax) e.hexId = match.hexId;
 
-      // 驶入有鲸鱼或海蛇的海域立即触发碰撞
       const crs = getCreaturesAtHex(game, match.hexId);
       let extraMsg = '';
       for (const cr of crs) {
@@ -645,7 +769,8 @@ function applyAction(game, playerId, action) {
           if (evs.length) extraMsg += ' ' + evs.join(' ');
         }
       }
-      addLog(game, extraMsg ? 'boom' : 'buy', `${active.name} 划动载有 ${pax.length} 人的救生船前进 1 格（剩 ${game.movesLeft} 步）。${extraMsg}`);
+      const boatDesc = pax.length === 0 ? '空救生船' : `载有 ${pax.length} 人的救生船`;
+      addLog(game, extraMsg ? 'boom' : 'buy', `${active.name} 划动${boatDesc}前进 1 格（剩 ${game.movesLeft} 步）。${extraMsg}`);
 
       if (checkAllExplorersResolved(game)) {
         finalizeGame(game, '全部探险者已撤离或遇难！');
@@ -657,35 +782,26 @@ function applyAction(game, playerId, action) {
       return { ok: true };
     }
 
-    return { ok: false, error: '移动阶段请移动探险者/船只、使用手牌或结束移动' };
+    return { ok: false, error: '移动阶段请移动探险者/船只、使用秘宝或结束移动' };
   }
 
-  // 1b. 手牌触发的海怪调度阶段
+  // 1b. 手牌驱离海怪阶段
   if (game.phase === 'hand_monster') {
     if (action.type === 'cancel_hand_monster') {
       game.pendingHandEffect = null;
       game.phase = game.movesLeft > 0 ? 'move' : 'sink';
       return { ok: true };
     }
-    if (action.type !== 'move_creature') return { ok: false, error: '请选择海怪与目标海域格' };
+    if (action.type !== 'move_creature') return { ok: false, error: '请选择海怪与空海域格' };
     const eff = game.pendingHandEffect;
     const cr = game.creatures.find((c) => c.id === action.creatureId && eff.allowedTypes.includes(c.type));
     if (!cr) return { ok: false, error: '该海怪不符合手牌调度条件' };
     const reachable = getCreatureReachableHexes(game, cr, eff.maxSteps, eff.anyEmptySea);
-    if (!reachable.includes(action.toHexId)) return { ok: false, error: '目标海域超出范围' };
+    if (!reachable.includes(action.toHexId)) return { ok: false, error: '只能移至无人的空海域格' };
 
     cr.hexId = action.toHexId;
-    const events = eff.anyEmptySea ? [] : resolveCreatureAttackAtHex(game, cr, action.toHexId);
-    addLog(
-      game,
-      events.length ? 'boom' : 'draft',
-      `${active.name} 用手牌将【${CREATURE_META[cr.type].name}】调度至新海域！${events.join(' ')}`
-    );
+    addLog(game, 'draft', `${active.name} 用秘宝将【${CREATURE_META[cr.type].name}】驱离至远处空海域！`);
     game.pendingHandEffect = null;
-    if (checkAllExplorersResolved(game)) {
-      finalizeGame(game, '全部探险者已撤离或遇难！');
-      return { ok: true };
-    }
     game.phase = game.movesLeft > 0 ? 'move' : 'sink';
     if (game.phase === 'sink' && getSinkableHexIds(game).length === 0) beginCreaturePhase(game);
     return { ok: true };
@@ -703,12 +819,12 @@ function applyAction(game, playerId, action) {
     const tile = game.tiles[action.hexId];
     delete game.tiles[action.hexId];
 
-    // 岛上探险者全部落水变为游泳者
     const fallen = game.explorers.filter((e) => e.status === 'land' && e.hexId === action.hexId);
     for (const e of fallen) {
       e.status = 'swimmer';
       e.boatId = null;
     }
+    const fallNote = fallen.length > 0 ? `（${summarizeOwners(game, fallen)} 落水！）` : '';
 
     const eff = TILE_EFFECTS[tile.effectId];
     game.lastEvent = {
@@ -720,7 +836,7 @@ function applyAction(game, playerId, action) {
     };
 
     if (tile.effectId === 'volcano') {
-      addLog(game, 'final', `${active.name} 翻开了【山脉 → 火山爆发】！亚特兰蒂斯彻底崩塌！`);
+      addLog(game, 'final', `${active.name} 沉没山脉翻出【火山爆发】！亚特兰蒂斯瞬间毁灭！`);
       finalizeGame(game, '火山喷发！');
       return { ok: true };
     }
@@ -728,29 +844,26 @@ function applyAction(game, playerId, action) {
     if (tile.effectId === 'whirlpool') {
       const zone = [action.hexId, ...BOARD_TOPOLOGY.hexes[action.hexId].neighbors.filter((nb) => isSeaHex(game, nb))];
       const zoneSet = new Set(zone);
-      let deadExp = 0;
+      const deadList = [];
       let deadBoats = 0;
       let deadCr = 0;
-      for (const b of game.boats) {
-        if (zoneSet.has(b.hexId)) deadBoats++;
-      }
+      for (const b of game.boats) if (zoneSet.has(b.hexId)) deadBoats++;
       game.boats = game.boats.filter((b) => !zoneSet.has(b.hexId));
       for (const e of game.explorers) {
         if ((e.status === 'swimmer' || e.status === 'boat') && zoneSet.has(e.hexId)) {
           e.status = 'dead';
           e.hexId = null;
           e.boatId = null;
-          deadExp++;
+          deadList.push(e);
         }
       }
-      for (const c of game.creatures) {
-        if (zoneSet.has(c.hexId)) deadCr++;
-      }
+      for (const c of game.creatures) if (zoneSet.has(c.hexId)) deadCr++;
       game.creatures = game.creatures.filter((c) => !zoneSet.has(c.hexId));
+      const deadDetail = deadList.length > 0 ? `吞噬 ${summarizeOwners(game, deadList)}、` : '无人遇难，';
       addLog(
         game,
-        'boom',
-        `${active.name} 沉没${TERRAIN_META[tile.terrain].name}翻出【大漩涡】！吞噬 ${deadExp} 名探险者、${deadBoats} 艘船与 ${deadCr} 只海怪！`
+        deadList.length > 0 || deadBoats > 0 ? 'boom' : 'warn',
+        `${active.name} 沉没${TERRAIN_META[tile.terrain].name}翻出【大漩涡】！${deadDetail}卷走 ${deadBoats} 艘船与 ${deadCr} 只海怪！`
       );
       beginCreaturePhase(game);
       return { ok: true };
@@ -768,10 +881,10 @@ function applyAction(game, playerId, action) {
         addLog(
           game,
           'buy',
-          `${active.name} 沉没${TERRAIN_META[tile.terrain].name}翻出【发现救生船】！${boarded.length > 0 ? `${boarded.length} 名落水者顺势登船！` : '空船浮现海域。'}`
+          `${active.name} 沉没${TERRAIN_META[tile.terrain].name}翻出【发现救生船】！${boarded.length > 0 ? `${summarizeOwners(game, boarded)} 顺势登船！` : '空船浮现海域。'}`
         );
       } else {
-        addLog(game, 'system', `${active.name} 沉没${TERRAIN_META[tile.terrain].name}翻出救生船（场上船只已达上限 12 艘）。`);
+        addLog(game, 'system', `${active.name} 沉没${TERRAIN_META[tile.terrain].name}翻出救生船（船只已达上限 12 艘）。${fallNote}`);
       }
       beginCreaturePhase(game);
       return { ok: true };
@@ -788,20 +901,20 @@ function applyAction(game, playerId, action) {
         addLog(
           game,
           evs.length ? 'boom' : 'warn',
-          `${active.name} 沉没${TERRAIN_META[tile.terrain].name}翻出【${eff.name}】！${evs.join(' ')}`
+          `${active.name} 沉没${TERRAIN_META[tile.terrain].name}${fallNote}翻出【${eff.name}】！${evs.join(' ')}`
         );
       } else {
-        addLog(game, 'system', `${active.name} 沉没${TERRAIN_META[tile.terrain].name}翻出${meta.name}（场上数量已达上限）。`);
+        addLog(game, 'system', `${active.name} 沉没${TERRAIN_META[tile.terrain].name}${fallNote}翻出${meta.name}（数量已达上限）。`);
       }
       beginCreaturePhase(game);
       return { ok: true };
     }
 
-    // 绿色保留手牌板块（不向对手泄露具体效果）
-    if (eff.kind === 'hand') {
+    // 红色手牌秘宝（行动或防御，对对手暗藏）
+    if (eff.kind === 'hand' || eff.kind === 'defense') {
       active.handTiles.push({ id: tile.tileId, effectId: tile.effectId });
       game.lastEvent.secret = true;
-      addLog(game, 'reserve', `${active.name} 沉没${TERRAIN_META[tile.terrain].name}，收入 1 块绿色秘宝板块留作后用。`);
+      addLog(game, 'reserve', `${active.name} 沉没${TERRAIN_META[tile.terrain].name}${fallNote}，暗收 1 块秘宝板块。`);
       beginCreaturePhase(game);
       return { ok: true };
     }
@@ -813,7 +926,7 @@ function applyAction(game, playerId, action) {
   // 3. 海怪骰移动阶段
   if (game.phase === 'creature') {
     if (action.type === 'skip_creature') {
-      addLog(game, 'pass', `${active.name} 放弃移动【${CREATURE_META[game.dieResult].name}】。`);
+      addLog(game, 'pass', `${active.name} 选择不移动【${CREATURE_META[game.dieResult].name}】。`);
       advanceToNextTurn(game);
       return { ok: true };
     }
@@ -841,15 +954,13 @@ function applyAction(game, playerId, action) {
 function sanitizeStateForPlayer(game, viewerId) {
   if (!game) return null;
   const active = game.players[game.currentPlayerIndex];
-  const sinkableHexes = game.phase === 'sink' ? getSinkableHexIds(game) : [];
+  const isViewerTurn = Boolean(active && active.id === viewerId && game.phase !== 'finished');
 
-  // 仅向客户端暴露地形类型，严格隐藏所有未翻岛屿板块的背面 effectId！
   const publicTiles = {};
   for (const [hId, t] of Object.entries(game.tiles)) {
     publicTiles[hId] = { terrain: t.terrain };
   }
 
-  // 安全岛已获救统计
   const safeRescued = {};
   for (const sId of BOARD_TOPOLOGY.safeIds) safeRescued[sId] = {};
   for (const e of game.explorers) {
@@ -858,8 +969,14 @@ function sanitizeStateForPlayer(game, viewerId) {
     }
   }
 
-  // 权威计算当前操作者的所有合法目标，前端直接高亮零误差
-  const isViewerTurn = Boolean(active && active.id === viewerId && game.phase !== 'finished');
+  const setupHexes =
+    isViewerTurn && game.phase === 'setup_explorers'
+      ? getSetupLandHexIds(game)
+      : isViewerTurn && game.phase === 'setup_boats'
+        ? getSetupBoatHexIds(game)
+        : [];
+  const sinkableHexes = isViewerTurn && game.phase === 'sink' ? getSinkableHexIds(game) : [];
+
   const explorerTargets = {};
   const boatTargets = {};
   const creatureTargets = {};
@@ -907,33 +1024,31 @@ function sanitizeStateForPlayer(game, viewerId) {
       ? {
           byName: game.lastEvent.byName,
           terrain: game.lastEvent.terrain,
-          effectName: game.lastEvent.secret ? '绿色秘宝板块（暗藏）' : game.lastEvent.effectName,
+          effectName: game.lastEvent.secret ? '秘宝板块（暗藏）' : game.lastEvent.effectName,
           kind: game.lastEvent.kind,
         }
       : null,
     terrainCounts: getTerrainCounts(game),
     sinkableTerrain: getSinkableTerrain(game),
+    setupHexes,
     sinkableHexes,
     legalTargets: { explorerTargets, boatTargets, creatureTargets },
     tiles: publicTiles,
     boats: game.boats.map((b) => ({
       id: b.id,
       hexId: b.hexId,
-      canControl: active && active.id === viewerId && canControlBoat(game, viewerId, b.id),
+      canControl: isViewerTurn && canControlBoat(game, viewerId, b.id),
     })),
     creatures: game.creatures.map((c) => ({ ...c })),
-    explorers: game.explorers.map((e) => {
-      const revealValue = e.ownerId === viewerId || game.phase === 'finished';
-      return {
-        id: e.id,
-        ownerId: e.ownerId,
-        // 自己始终可见己方探险者分值；对手分值全程严格隐藏至终局
-        value: revealValue ? e.value : null,
-        hexId: e.hexId,
-        status: e.status,
-        boatId: e.boatId,
-      };
-    }),
+    explorers: game.explorers.map((e) => ({
+      id: e.id,
+      ownerId: e.ownerId,
+      // 官方暗分规则：探险者一旦落子到棋盘上，包括本人在内全员均不可再偷看分值，直到终局揭晓！
+      value: game.phase === 'finished' ? e.value : null,
+      hexId: e.hexId,
+      status: e.status,
+      boatId: e.boatId,
+    })),
     safeRescued,
     players: game.players.map((p) => {
       const isSelf = p.id === viewerId;
@@ -947,8 +1062,12 @@ function sanitizeStateForPlayer(game, viewerId) {
         isAI: p.isAI,
         seat: p.seat,
         color: p.color,
+        unplacedCount: p.unplacedValues.length,
+        unplacedValues: isSelf ? p.unplacedValues.slice() : [],
+        unplacedBoats: p.unplacedBoats,
         rescuedCount: rescued.length,
-        rescuedScore: isSelf || game.phase === 'finished' ? rescued.reduce((s, e) => s + e.value, 0) : null,
+        // 终局才揭晓真实得分（对局中严格遵守暗分记忆规则）
+        rescuedScore: game.phase === 'finished' ? rescued.reduce((s, e) => s + e.value, 0) : null,
         aliveCount: alive.length,
         deadCount: dead.length,
         handCount: p.handTiles.length,
@@ -956,6 +1075,7 @@ function sanitizeStateForPlayer(game, viewerId) {
           ? p.handTiles.map((t) => ({
               id: t.id,
               effectId: t.effectId,
+              kind: TILE_EFFECTS[t.effectId].kind,
               name: TILE_EFFECTS[t.effectId].name,
               desc: TILE_EFFECTS[t.effectId].desc,
             }))
@@ -967,7 +1087,7 @@ function sanitizeStateForPlayer(game, viewerId) {
     winners: game.winners,
     rankings: game.rankings,
     lastAction: game.lastAction,
-    log: game.log.slice(-45),
+    log: game.log.slice(-50),
   };
 }
 
@@ -978,6 +1098,8 @@ module.exports = {
   getExplorerLegalTargets,
   getBoatLegalTargets,
   getCreatureReachableHexes,
+  getSetupLandHexIds,
+  getSetupBoatHexIds,
   getSinkableHexIds,
   getSinkableTerrain,
   canControlBoat,

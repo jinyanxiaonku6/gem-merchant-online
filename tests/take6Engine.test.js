@@ -46,9 +46,9 @@ assert.strictEqual(getBulls(13), 1, '普通牌应为1头牛');
   assert.strictEqual(g.turn, 2);
 }
 
-// 3. 50 场 2–4 人全 AI 仿真 + 104 张守恒校验
+// 3. 50 场 2–10 人全 AI 仿真 + 104 张守恒校验
 for (let i = 0; i < 50; i++) {
-  const n = [2, 3, 4][i % 3];
+  const n = [2, 3, 4, 6, 8, 10][i % 6];
   const g = createInitialGame(Array.from({ length: n }, (_, k) => ({ id: `ai${k}`, name: `AI${k}`, isAI: true })));
   let steps = 0;
   while (g.phase !== 'finished' && steps < 400) {

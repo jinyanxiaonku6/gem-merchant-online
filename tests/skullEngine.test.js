@@ -27,9 +27,23 @@ const { chooseSkullAIAction } = require('../src/skullAI');
   assert.strictEqual(g.phase, 'round_end');
 }
 
-// 2. 50 场 2–4 人 AI 全仿真
+// 1b. 官方规则：踩中对手骷髅时，下轮由该骷髅主人先手！
+{
+  const g = createInitialGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }]);
+  const [p0, p1, p2] = g.players;
+  assert.strictEqual(applyAction(g, p0.id, { type: 'place', discType: 'flower' }).ok, true);
+  assert.strictEqual(applyAction(g, p1.id, { type: 'place', discType: 'flower' }).ok, true);
+  assert.strictEqual(applyAction(g, p2.id, { type: 'place', discType: 'skull' }).ok, true);
+  assert.strictEqual(applyAction(g, p0.id, { type: 'bid', amount: 3 }).ok, true);
+  assert.strictEqual(applyAction(g, p0.id, { type: 'flip', targetId: p0.id }).ok, true);
+  assert.strictEqual(applyAction(g, p0.id, { type: 'flip', targetId: p2.id }).ok, true);
+  assert.strictEqual(g.phase, 'round_end');
+  assert.strictEqual(g.nextStarterIndex, 2, '踩中对手骷髅后下轮必须由骷髅主人 p2 先手');
+}
+
+// 2. 50 场 2–6 人 AI 全仿真
 for (let i = 0; i < 50; i++) {
-  const n = [2, 3, 4][i % 3];
+  const n = [2, 3, 4, 5, 6][i % 5];
   const g = createInitialGame(Array.from({ length: n }, (_, k) => ({ id: `ai${k}`, name: `AI${k}`, isAI: true })));
   let steps = 0;
   while (g.phase !== 'finished' && steps < 800) {

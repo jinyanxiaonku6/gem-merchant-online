@@ -1,5 +1,7 @@
 'use strict';
 
+import { renderLogDrawer } from './logUI.js';
+
 const $ = (id) => document.getElementById(id);
 
 function esc(str) {
@@ -153,7 +155,5 @@ export function renderTake6Screen({ room, game, youId }) {
     <div class="t6-hand-row">${handHtml || '<span class="muted">本局手牌已全部打出</span>'}</div>
   `;
 
-  $('log-list').innerHTML = game.log.slice().reverse().map((item) => `
-    <div class="log-item ${esc(item.type)}"><span class="log-turn">R${item.round}</span><span>${esc(item.text)}</span></div>
-  `).join('');
+  renderLogDrawer(game.log, 'T');
 }

@@ -61,11 +61,11 @@ export const RULES_DATA = {
 
   'for-sale': {
     name: '房地产大亨',
-    subtitle: 'For Sale · 2–4 人 · 竞拍与暗拍',
+    subtitle: 'For Sale · 2–6 人 · 竞拍与暗拍',
     brief: `
       <div class="rule-block">
         <h4>一句话玩法</h4>
-        <p>每人开局 <strong>$18k</strong>：上半场公开竞拍低价囤好房，下半场同时暗拍卖房换支票，最后<strong>剩余现金 + 支票总额</strong>最高者赢。</p>
+        <p>开局领现金（<strong>2–4人 $18k / 5–6人 $14k</strong>）：上半场公开竞拍低价囤好房，下半场同时暗拍卖房换支票，最后<strong>剩余现金 + 支票总额</strong>最高者赢。</p>
       </div>
       <div class="rule-block">
         <h4>两阶段要点</h4>
@@ -77,12 +77,11 @@ export const RULES_DATA = {
     `,
     detailed: `
       <div class="rule-block">
-        <h4>一、配件与开局设置</h4>
+        <h4>一、配件与开局设置（严格对齐官方规则）</h4>
         <ul>
           <li><strong>房产卡（30 张）</strong>：编号 <strong>1–30</strong> 各 1 张（数值越大越优质）。</li>
           <li><strong>支票卡（30 张）</strong>：<strong>$0k</strong> 以及 <strong>$2k–$15k</strong> 各 2 张（共 15 档，<strong>跳过 $1k</strong>）。</li>
-          <li><strong>人数适配</strong>：<strong>4 人局</strong>随机移除 2 张房产与 2 张支票（共 7 轮）；<strong>3 人局</strong>各移除 6 张（共 8 轮）；<strong>2 人局</strong>各移除 10 张（共 10 轮）。</li>
-          <li><strong>起始现金</strong>：每位玩家均持有 <strong>$18k</strong> 现金。</li>
+          <li><strong>人数适配与起始现金</strong>：<strong>3 人局</strong>各移 6 张（8 轮，<strong>$18k</strong>）；<strong>4 人局</strong>各移 2 张（7 轮，<strong>$18k</strong>）；<strong>5 人局</strong>全用（6 轮，<strong>$14k</strong>）；<strong>6 人局</strong>全用（5 轮，<strong>$14k</strong>）；2 人适配各移 10 张（10 轮，$18k）。</li>
         </ul>
       </div>
       <div class="rule-block">
@@ -119,7 +118,7 @@ export const RULES_DATA = {
     brief: `
       <div class="rule-block">
         <h4>一句话玩法</h4>
-        <p>共 16 张牌、8 种角色。每回合抽 1 打 1 淘汰对手；小局存活到最后或牌堆空时点数最大者赢 1 枚蜡封（<strong>2人先赢 4 枚 / 3–4人先赢 3 枚</strong>夺冠）。</p>
+        <p>共 16 张牌、8 种角色。每回合抽 1 打 1 淘汰对手；小局存活到最后或牌堆空时点数最大者赢 1 枚蜡封（<strong>2人先赢 7 枚 / 3人 5 枚 / 4人 4 枚</strong>夺冠）。</p>
       </div>
       <div class="rule-block">
         <h4>三条核心铁律</h4>
@@ -135,7 +134,7 @@ export const RULES_DATA = {
         <h4>一、牌库与开局设置</h4>
         <ul>
           <li>全副共 <strong>16 张角色牌</strong>。每小局洗匀后先<strong>暗移除 1 张</strong>（2 人局额外<strong>明置移除 3 张</strong>放于桌面供推理），再发给每位玩家 1 张起始手牌。</li>
-          <li><strong>获胜目标</strong>：2 人局率先赢得 <strong>4 枚</strong>蜡封；3–4 人局率先赢得 <strong>3 枚</strong>蜡封。</li>
+          <li><strong>获胜目标（官方经典 16 张版）</strong>：2 人局率先赢得 <strong>7 枚</strong>蜡封；3 人局 <strong>5 枚</strong>；4 人局 <strong>4 枚</strong>。</li>
         </ul>
       </div>
       <div class="rule-block">
@@ -166,7 +165,7 @@ export const RULES_DATA = {
 
   skull: {
     name: '骷髅牌',
-    subtitle: 'Skull · 2–4 人 · 极简心理战',
+    subtitle: 'Skull · 2–6 人 · 极简心理战',
     brief: `
       <div class="rule-block">
         <h4>一句话玩法</h4>
@@ -199,7 +198,7 @@ export const RULES_DATA = {
             <ul>
               <li>挑战者<strong>必须先从自己叠顶一张张翻完自己全部圆盘</strong>，此后方可自由挑选任意对手叠顶未翻开的圆盘。</li>
               <li><strong>翻满目标数量玫瑰</strong>：挑战成功，得 <strong>1 分</strong>，下轮由该挑战者先手。</li>
-              <li><strong>翻出任意骷髅</strong>：挑战立即失败！若翻到<strong>自己的骷髅</strong>，挑战者可<strong>自选</strong>永久丢弃 1 张自己的圆盘；若踩中<strong>对手的骷髅</strong>，则从挑战者全部圆盘中<strong>随机永久失去 1 张</strong>。圆盘归零即被淘汰。</li>
+              <li><strong>翻出任意骷髅</strong>：挑战立即失败！若翻到<strong>自己的骷髅</strong>，挑战者可<strong>自选</strong>永久丢弃 1 张自己的圆盘并继续先手；若踩中<strong>对手的骷髅</strong>，则从挑战者全部圆盘中<strong>随机永久失去 1 张</strong>，且<strong>下轮改由该骷髅主人先手</strong>！圆盘归零即被淘汰。</li>
             </ul>
           </li>
         </ol>
@@ -263,7 +262,7 @@ export const RULES_DATA = {
 
   take6: {
     name: '谁是牛头王',
-    subtitle: '6 Nimmt! · 2–4 人 · 暗出互坑派对',
+    subtitle: '6 Nimmt! · 2–10 人 · 暗出互坑派对',
     brief: `
       <div class="rule-block">
         <h4>一句话玩法</h4>
@@ -311,7 +310,7 @@ export const RULES_DATA = {
 
   'modern-art': {
     name: '现代艺术',
-    subtitle: 'Modern Art · 2–4 人 · 5 种拍卖炒画',
+    subtitle: 'Modern Art · 2–5 人 · 5 种拍卖炒画',
     brief: `
       <div class="rule-block">
         <h4>一句话玩法</h4>
@@ -332,7 +331,7 @@ export const RULES_DATA = {
         <ul>
           <li><strong>官方 5 位画家顺序（从左到右：并列时靠左优先，因此靠左画作更少以平衡）</strong>：炽金 Lite (12张)、青鸟 Yoko (13张)、绯影 Cristin (14张)、翠格 Gitter (15张)、幽蓝 Krypto (16张)，共 70 张。</li>
           <li><strong>资金保密（官方屏风规则）</strong>：每人初始现金 <strong>$100k</strong>，按官方规则藏于画廊屏风后，<strong>对局中仅本人可见</strong>，第 4 季结算终局时全员公开比拼总资产。</li>
-          <li><strong>官方发牌数</strong>：4 人局第 1–4 季分别发 <strong>9 / 4 / 4 / 0</strong> 张；3 人局 <strong>10 / 6 / 6 / 0</strong> 张（完全对齐官方规则；2 人局为联机扩展适配 12 / 6 / 6 / 0 张）。上季未打完的手牌保留至下季，第 4 季不补发新牌。</li>
+          <li><strong>官方发牌数</strong>：5 人局第 1–4 季分别发 <strong>8 / 3 / 3 / 0</strong> 张；4 人局 <strong>9 / 4 / 4 / 0</strong> 张；3 人局 <strong>10 / 6 / 6 / 0</strong> 张（完全对齐官方规则；2 人局为联机适配 12 / 6 / 6 / 0 张）。上季未打完的手牌保留至下季，第 4 季不补发新牌。</li>
         </ul>
       </div>
       <div class="rule-block">
@@ -361,7 +360,7 @@ export const RULES_DATA = {
 
   abraca: {
     name: '出包魔法师',
-    subtitle: 'Abraca…What? · 2–4 人 · 额头盲猜施法',
+    subtitle: 'Abraca…What? · 2–5 人 · 额头盲猜施法',
     brief: `
       <div class="rule-block">
         <h4>一句话玩法</h4>
@@ -371,8 +370,8 @@ export const RULES_DATA = {
         <h4>核心规则</h4>
         <ul>
           <li><strong>喊中自己有的法术</strong>：释放效果，并可继续连锁喊编号 <strong>≥ 上次</strong> 的法术，或见好就收补满 5 石。</li>
-          <li><strong>喊了自己没有的（出包！）</strong>：<strong>自爆扣 1 血</strong>，回合立刻结束！</li>
-          <li>清空 5 石或击倒对手得 <strong>+3 分</strong>（幸存者 +1 分），猫头鹰收藏的秘密石每块 <strong>+1 分</strong>。</li>
+          <li><strong>喊了自己没有的（出包！）</strong>：通常<strong>自爆扣 1 血</strong>；若喊错 <strong>1 号古代巨龙</strong>，须<strong>掷骰自扣 1–3 血</strong>！回合立刻结束。</li>
+          <li>清空 5 石或击倒对手得 <strong>+3 分</strong>（其余存活者 +1 分），<strong>存活者</strong>可兑现猫头鹰秘密石每块 <strong>+1 分</strong>；阵亡者本局 0 分。</li>
         </ul>
       </div>
     `,
@@ -402,11 +401,11 @@ export const RULES_DATA = {
         </table>
       </div>
       <div class="rule-block">
-        <h4>三、连锁限制、出包与得分</h4>
+        <h4>三、连锁限制、巨龙反噬与计分（严格对齐官方规则）</h4>
         <ul>
           <li>每回合<strong>至少须尝试施法 1 次</strong>。成功后可随时点击「结束回合」补满 5 石，也可继续连锁施法——但下一次喊出的法术编号<strong>必须大于或等于刚成功施放的编号</strong>。</li>
-          <li>一旦喊出自己手里没有的法术即<strong>出包自爆 -1 血</strong>，立即终止回合（若未阵亡则补满 5 石轮到下家）。</li>
-          <li><strong>小局结算</strong>：有玩家清光 5 石 → 该玩家 <strong>+3 分</strong>；有玩家血量归 0 → 造成致命一击者（若自爆阵亡则算下家）<strong>+3 分</strong>，其他存活者各 <strong>+1 分</strong>；随后所有人再各自加上本局收藏的秘密石数量。任一玩家达到 <strong>8 分</strong> 立即夺冠！</li>
+          <li><strong>出包与巨龙反噬</strong>：喊出自己没有的 2–8 号法术扣 <strong>1 血</strong>；若喊错 <strong>1 号古代巨龙</strong>，触发巨龙反噬须<strong>掷骰自扣 1–3 血</strong>！出包后回合立即结束（未阵亡则补满 5 石）。</li>
+          <li><strong>小局结算</strong>：有玩家清光 5 石 → 该玩家 <strong>+3 分</strong>；有玩家被对手击倒 → 击倒者 <strong>+3 分</strong>、其他存活者各 <strong>+1 分</strong>；若玩家自己出包自爆阵亡 → 无击杀奖，其余存活者各 <strong>+1 分</strong>。<strong>仅存活玩家（血量 &gt; 0）</strong>可额外兑现各自收藏的秘密石（+1 分/块）；阵亡者本局得 0 分。任一玩家达到 <strong>8 分</strong> 夺冠！</li>
         </ul>
       </div>
     `,
@@ -414,53 +413,52 @@ export const RULES_DATA = {
 
   survive: {
     name: '逃离绝命岛',
-    subtitle: 'Survive: Escape from Atlantis · 2–4 人 · 沉岛互坑求生',
+    subtitle: 'Survive: Escape from Atlantis · 2–4 人 · 官方远洋暗分版',
     brief: `
       <div class="rule-block">
         <h4>一句话玩法</h4>
-        <p>亚特兰蒂斯正在沉没！你率领 <strong>10 名不同分值（1–6分）</strong>的探险者，抢船奔向<strong>四角安全岛</strong>，同时沉掉对手脚下的海岛、驱动海怪互坑；<strong>火山一喷发立刻终局</strong>，已获救探险者总分最高者胜！</p>
+        <p>先轮流选分值（1–6 分）把 <strong>10 名探险者</strong>部署到岛上与放 2 艘船；<strong>落地后连自己也不能再偷看分值！</strong>靠记忆护送高分探险者跨过 5 格远洋登上<strong>四角安全岛</strong>，同时沉岛放怪互坑；<strong>火山一喷发立刻终局</strong>！</p>
       </div>
       <div class="rule-block">
         <h4>每回合固定 3 步</h4>
         <ol>
-          <li><strong>移动 3 步</strong>（可选先打 1 张秘宝手牌）：陆地步行 / 登船 / 划船 / 游泳（游泳者默认每回合最多游 1 格）；登上四角安全岛即永久获救。</li>
-          <li><strong>沉没 1 块海岛</strong>：必须严格按 <strong>沙滩 → 森林 → 山脉</strong> 顺序沉没，翻开背面触发救生船、海怪、大漩涡、秘宝或<strong>火山爆发终局</strong>。</li>
-          <li><strong>海怪骰出击</strong>：自动掷骰移动 1 只对应海怪——<strong>鲨鱼(2格)吃泳者 · 鲸鱼(3格)撞翻船 · 海蛇(1格)毁船吃人全灭</strong>！</li>
+          <li><strong>移动 3 步</strong>（可选打 1 张秘宝）：走陆地 / 登船 / 划船（空船也可划）/ 游泳（限 1 格/回合且不可回岛）；登上四角安全岛永久获救。</li>
+          <li><strong>沉没 1 块海岛</strong>：严格按 <strong>沙滩 → 森林 → 山脉</strong> 顺序沉没，翻出救生船、海怪、大漩涡、秘宝（含自动防鲨/防鲸盾）或<strong>火山终局</strong>。</li>
+          <li><strong>海怪骰出击</strong>：<strong>鲨鱼(2格)吃泳者 · 鲸鱼(3格)撞翻船 · 海蛇(1格)毁船吞人全灭</strong>！</li>
         </ol>
       </div>
     `,
     detailed: `
       <div class="rule-block">
-        <h4>一、海岛配件与开局设置</h4>
+        <h4>一、13×13 远洋棋盘与官方轮流布放</h4>
         <ul>
-          <li><strong>40 块六角海岛板块</strong>：<strong>16 沙滩</strong>、<strong>16 森林</strong>、<strong>8 山脉</strong>（随机铺满亚特兰蒂斯岛屿），其中 1 块山脉背面藏着<strong>火山爆发</strong>终局触发器。</li>
-          <li><strong>4 座四角安全岛 & 5 条海蛇</strong>：西北/东北/西南/东南四角为安全岛；中央海湾与四向航道初始共有 5 条海蛇巡游。</li>
-          <li><strong>10 名探险者（每人总计 28 分）</strong>：分值分布为 <code>1×3, 2×2, 3×2, 4×1, 5×1, 6×1</code>。为免去线上开局 40 次布放点击，系统自动将全员探险者分散落位岛屿并在海岸配发每人 2 艘空船；<strong>仅本人可见己方探险者分值，对手分值全程严格隐藏至终局</strong>。</li>
+          <li><strong>163 格大海域 + 40 块海岛</strong>：<strong>16 沙滩</strong>、<strong>16 森林</strong>、<strong>8 山脉</strong>（随机铺于中央，山脉含 1 块<strong>火山爆发</strong>）。岛屿外缘至四角安全岛均为 <strong>5 格远洋航程</strong>，紧邻安全岛的珊瑚格为登岸水域；中央海湾与四角航道初始巡游 <strong>5 条海蛇</strong>。</li>
+          <li><strong>官方布放与绝对暗分规则</strong>：每人 10 名探险者（<code>6×1, 5×1, 4×1, 3×2, 2×2, 1×3</code>，总 28 分）。开局顺时针轮流挑选分值放到空岛屿上（每格限 1 人），再轮流在紧邻陆地的近海放每人 2 艘空船。<strong>探险者一旦落子，包括本人在内全员均不可再偷看分值，直至终局统一揭晓！</strong></li>
         </ul>
       </div>
       <div class="rule-block">
-        <h4>二、回合 3 阶段完整规则</h4>
+        <h4>二、回合 3 阶段完整规则（严格对齐 30 周年官方规则）</h4>
         <ol>
-          <li><strong>移动阶段（共 3 点移动力 + 可选 1 张绿色秘宝手牌）</strong>：
+          <li><strong>移动阶段（共 3 点移动力 + 可选 1 张行动秘宝）</strong>：
             <ul>
-              <li><strong>陆地与登船</strong>：探险者在陆地移动、跨入相邻海域或直接登上相邻空位船均耗 1 步。每艘船最多载 <strong>3 人</strong>。</li>
-              <li><strong>船只控制权</strong>：空船不可移动；船上有探险者时，只有<strong>船上人数最多（或并列最多）</strong>的玩家可消耗移动力划船（每移 1 格海域耗 1 步，全船乘员随船移动）。</li>
-              <li><strong>游泳限制</strong>：落水游泳者默认每回合最多游动 <strong>1 格</strong>，且不可再爬回下沉中的岛屿；相邻安全岛耗 1 步即可登岛永久获救（船上探险者亦可在安全岛旁耗 1 步直接登岛）。</li>
+              <li><strong>陆地与单向入海</strong>：陆地相邻移动、下海游泳或直接登上相邻空位船均耗 1 步。<strong>一旦离开陆地，永不可再爬回下沉中的岛屿！</strong></li>
+              <li><strong>船只控制权与载量</strong>：每船最多载 <strong>3 人</strong>。<strong>空船任何玩家均可划动</strong>；载人船由<strong>船上人数最多（或并列最多）</strong>的玩家控制，每航行 1 格海域耗 1 步。支持相邻船只间耗 1 步换船。</li>
+              <li><strong>游泳限制与登安全岛</strong>：水中游泳者每回合最多移动 <strong>1 格</strong>（打出海豚护送可提至 3 格），且只能在<strong>同一海域格</strong>登船。船只不能直接开上安全岛，须靠岸至珊瑚登岸格后，每名探险者各耗 1 步登上安全岛获救。</li>
             </ul>
           </li>
-          <li><strong>沉岛阶段（严格层级顺序）</strong>：
+          <li><strong>沉岛阶段（严格 沙滩 → 森林 → 山脉）</strong>：
             <ul>
-              <li>场上仍有<strong>沙滩</strong>时只能沉沙滩；沙滩全沉后沉<strong>森林</strong>；森林全沉后沉<strong>山脉</strong>。岛上探险者随沉没直接落水变为游泳者。</li>
-              <li><strong>即时背面事件</strong>：<strong>火山爆发</strong>（立即终局计分）、<strong>大漩涡</strong>（清空该格与所有相邻海域格内全部船、人、海怪）、<strong>发现救生船</strong>（生成新船且格内最多 3 名落水者自动登船）、<strong>鲨鱼/鲸鱼现身</strong>（生成并立刻触发攻击）。</li>
-              <li><strong>绿色秘宝板块</strong>：暗藏入手，可在后续自己回合的移动阶段打出（每回合限 1 张），含海豚护送(+3步)、顺风扬帆(+2步且游泳+1格)、驱使鲨鱼/鲸鱼、海怪退散等。</li>
+              <li>必须沉光全部<strong>沙滩</strong>后才可沉<strong>森林</strong>，沉光森林后才可沉<strong>山脉</strong>；岛上探险者全部落水。</li>
+              <li><strong>即时事件</strong>：<strong>火山爆发</strong>（立即终局）、<strong>大漩涡</strong>（清空该格与相邻海域格内全部船、人、海怪）、<strong>发现救生船</strong>（生成船且格内最多 3 名落水者自动登船）、<strong>鲨鱼/鲸鱼现身</strong>（生成并立刻攻击）。</li>
+              <li><strong>秘宝板块（暗藏手牌）</strong>：行动类（海豚护送、顺风扬帆、驱离鲨鱼/鲸鱼）于自己移动阶段打出；防御类（<strong>屠鲨防具、防鲸护盾</strong>）遇袭时<strong>自动触发</strong>救人并反杀该海怪！</li>
             </ul>
           </li>
-          <li><strong>海怪骰阶段</strong>：自动掷出 6 面海怪骰（鲨鱼/鲸鱼/海蛇各占 1/3），选择 1 只对应海怪移动——<strong>鲨鱼（最多 2 格）</strong>吞噬同格全部游泳者但不伤船；<strong>鲸鱼（最多 3 格）</strong>撞翻同格船只使乘员落水但不吃人；<strong>海蛇（最多 1 格）</strong>毁船并吞噬全部乘员与游泳者。若海域无对应可移动海怪则自动跳过。</li>
+          <li><strong>海怪骰阶段</strong>：自动掷出 6 面海怪骰（鲨鱼/鲸鱼/海蛇各 1/3），移动 1 只对应海怪（遇猎物攻击即止步）——<strong>鲨鱼（最多 2 格）</strong>吃游泳者不伤船；<strong>鲸鱼（最多 3 格）</strong>撞翻船不吃人；<strong>海蛇（最多 1 格）</strong>毁船吞人全灭。</li>
         </ol>
       </div>
       <div class="rule-block">
-        <h4>三、终局触发与计分裁定</h4>
-        <p>当任意山脉翻出<strong>火山爆发</strong>，或场上所有探险者均已获救/遇难时，游戏<strong>立刻结束</strong>（尚未登上安全岛的探险者全部计 0 分）。累计各自<strong>已获救探险者的分值总和</strong>，总分最高者夺冠；若平分，则<strong>获救人数更多</strong>者胜。</p>
+        <h4>三、终局触发与计分</h4>
+        <p>翻出<strong>火山爆发</strong>或场上全部探险者均获救/遇难时立刻结束（未登安全岛者全部 0 分），揭晓全部已获救探险者底部分值，<strong>总分最高者夺冠</strong>（平分比获救人数更多者胜）。</p>
       </div>
     `,
   },

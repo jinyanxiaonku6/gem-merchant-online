@@ -101,9 +101,9 @@ assert.deepStrictEqual(ARTISTS.map((a) => [a.id, a.count]), [
   assert.strictEqual(g.currentPlayerIndex, 1, '第2季应由打出第5张者的下家先手');
 }
 
-// 6. 50 场 2–4 人全 AI 仿真
+// 6. 50 场 2–5 人全 AI 仿真
 for (let i = 0; i < 50; i++) {
-  const n = [2, 3, 4][i % 3];
+  const n = [2, 3, 4, 5][i % 4];
   const g = createInitialGame(Array.from({ length: n }, (_, k) => ({ id: `ai${k}`, name: `AI${k}`, isAI: true })));
   let steps = 0;
   while (g.phase !== 'finished' && steps < 800) {

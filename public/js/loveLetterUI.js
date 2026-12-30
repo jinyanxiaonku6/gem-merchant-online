@@ -1,5 +1,7 @@
 'use strict';
 
+import { renderLogDrawer } from './logUI.js';
+
 const $ = (id) => document.getElementById(id);
 
 function esc(str) {
@@ -215,7 +217,5 @@ export function renderLoveLetterScreen({ room, game, youId, selectedCardId, sele
     <div class="ll-my-hand">${handCardsHtml}</div>
   `;
 
-  $('log-list').innerHTML = game.log.slice().reverse().map((item) => `
-    <div class="log-item ${esc(item.type)}"><span class="log-turn">R${item.round}</span><span>${esc(item.text)}</span></div>
-  `).join('');
+  renderLogDrawer(game.log, 'R');
 }

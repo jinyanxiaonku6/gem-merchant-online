@@ -9,6 +9,11 @@ assert.strictEqual(mustPlayCountess([{ value: 7 }, { value: 5 }]), true);
 assert.strictEqual(mustPlayCountess([{ value: 7 }, { value: 6 }]), true);
 assert.strictEqual(mustPlayCountess([{ value: 7 }, { value: 4 }]), false);
 
+// 1b. 官方 16 张蜡封目标校验（2人=7 / 3人=5 / 4人=4）
+assert.strictEqual(createInitialGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]).targetTokens, 7);
+assert.strictEqual(createInitialGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }]).targetTokens, 5);
+assert.strictEqual(createInitialGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }, { id: 'd', name: 'D' }]).targetTokens, 4);
+
 // 2. 侍卫猜牌 & 脱敏测试
 {
   const g = createInitialGame([{ id: 'a', name: 'A', isAI: false }, { id: 'b', name: 'B', isAI: false }]);

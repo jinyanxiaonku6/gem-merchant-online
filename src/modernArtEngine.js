@@ -73,16 +73,17 @@ function addLog(game, type, text) {
   game.lastAction = entry;
 }
 
-// 官方 3 人局 10/6/6/0，4 人局 9/4/4/0；2 人局扩展适配 12/6/6/0
+// 官方 3人 10/6/6/0，4人 9/4/4/0，5人 8/3/3/0；2人适配 12/6/6/0
 function dealCounts(n, season) {
   if (n === 2) return [12, 6, 6, 0][season - 1] || 0;
   if (n === 3) return [10, 6, 6, 0][season - 1] || 0;
-  return [9, 4, 4, 0][season - 1] || 0;
+  if (n === 4) return [9, 4, 4, 0][season - 1] || 0;
+  return [8, 3, 3, 0][season - 1] || 0;
 }
 
 function createInitialGame(playersInput) {
-  if (!Array.isArray(playersInput) || playersInput.length < 2 || playersInput.length > 4) {
-    throw new Error('游戏人数必须为 2 至 4 人');
+  if (!Array.isArray(playersInput) || playersInput.length < 2 || playersInput.length > 5) {
+    throw new Error('游戏人数必须为 2 至 5 人');
   }
   const deck = buildDeck();
   const players = shuffle(playersInput.map((p) => ({ ...p }))).map((p, seat) => ({

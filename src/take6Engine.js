@@ -50,8 +50,8 @@ function findTargetRow(rows, value) {
 }
 
 function createInitialGame(playersInput) {
-  if (!Array.isArray(playersInput) || playersInput.length < 2 || playersInput.length > 4) {
-    throw new Error('游戏人数必须为 2 至 4 人');
+  if (!Array.isArray(playersInput) || playersInput.length < 2 || playersInput.length > 10) {
+    throw new Error('游戏人数必须为 2 至 10 人');
   }
   const deck = buildDeck();
   const rows = [

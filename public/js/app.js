@@ -9,6 +9,7 @@ import { renderTake6Screen } from './take6UI.js';
 import { renderModernArtScreen } from './modernArtUI.js';
 import { renderAbracaScreen } from './abracaUI.js';
 import { renderSurviveScreen } from './surviveUI.js';
+import { renderLogDrawer } from './logUI.js';
 import { RULES_DATA } from './rulesData.js';
 import { sound } from './sound.js';
 
@@ -35,7 +36,6 @@ const state = {
   token: null,
   game: null,
   createGameType: 'gem-merchant',
-  createMaxPlayers: 4,
   // 宝石商人
   selectedTokens: [],
   returnSelection: { white: 0, blue: 0, green: 0, red: 0, black: 0, gold: 0 },
@@ -53,6 +53,7 @@ const state = {
   maBid: 10,
   // 逃离绝命岛
   svSelection: null, // { kind: 'explorer'|'boat'|'creature', id }
+  svSetupValue: 6,
   // 规则弹窗
   ruleGame: 'gem-merchant',
   ruleMode: 'brief', // 'brief' | 'detailed'
@@ -163,24 +164,29 @@ function renderWaiting() {
   const isHost = room.hostId === state.youId;
   const gt = room.gameType || 'gem-merchant';
 
-  $('wait-game-badge').textContent = `当前游戏：${GAME_NAMES[gt] || gt}`;
+  const minP = room.minPlayers || 2;
+  $('wait-game-badge').textContent = `当前游戏：${GAME_NAMES[gt] || gt}（${minP}–${room.maxPlayers} 人）`;
   $('wait-room-code').textContent = room.code;
   $('host-controls').classList.toggle('hidden', !isHost);
   $('guest-wait-hint').classList.toggle('hidden', isHost);
+
+  const capHint = $('wait-cap-hint');
+  if (capHint) {
+    capHint.textContent = `支持 ${minP}–${room.maxPlayers} 人 · 已座 ${room.members.length} 人（满 ${minP} 人即开，无需等满）`;
+  }
 
   document.querySelectorAll('[data-wait-game]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.waitGame === gt);
     btn.disabled = !isHost;
   });
-  document.querySelectorAll('[data-wait-max]').forEach((btn) => {
-    btn.classList.toggle('active', Number(btn.dataset.waitMax) === room.maxPlayers);
-  });
 
   $('btn-add-ai').disabled = room.members.length >= room.maxPlayers;
   const startBtn = $('btn-start-game');
-  startBtn.disabled = room.members.length < 2;
-  startBtn.textContent = room.members.length < 2 ? '至少需要 2 人' : `开始游戏（${room.members.length}人）`;
+  startBtn.disabled = room.members.length < minP;
+  startBtn.textContent = room.members.length < minP ? `至少需要 ${minP} 人` : `开始游戏（${room.members.length}人）`;
 
+  const seatsEl = $('waiting-seats');
+  seatsEl.classList.toggle('many-seats', room.maxPlayers > 4);
   const html = [];
   for (let i = 0; i < room.maxPlayers; i++) {
     const m = room.members[i];
@@ -200,10 +206,10 @@ function renderWaiting() {
         </div>
       `);
     } else {
-      html.push(`<div class="seat-card empty"><span>空座位 ${i + 1} · 等待好友加入或添加 AI</span></div>`);
+      html.push(`<div class="seat-card empty"><span>空座位 ${i + 1} · 可进人或空着开局</span></div>`);
     }
   }
-  $('waiting-seats').innerHTML = html.join('');
+  seatsEl.innerHTML = html.join('');
 }
 
 // ==================== 宝石商人 ====================
@@ -402,7 +408,7 @@ function renderGemGame() {
   const resSlots = [0, 1, 2].map((i) => me.reserved[i] ? renderCardHtml(me.reserved[i], me, { affordableHighlight: myTurn && game.phase === 'action', dataAttr: `data-reserved-card="${esc(me.reserved[i].id)}"` }) : '<div class="res-empty">留牌位</div>').join('');
   myDash.innerHTML = `<div class="my-info-col"><div class="my-head"><span class="my-name">${esc(me.name)}（我）</span><span class="score-badge">${crownSvg(12)} ${me.score}/15 分</span><span class="my-meta">牌 <b>${me.cardPoints}</b>分(${me.cardsCount}) · 贵 <b>${me.noblePoints}</b>分(${me.nobles.length}) · 筹码 <b class="${me.tokenCount >= 9 ? 'warn-num' : ''}">${me.tokenCount}/10</b></span></div><div class="my-resources-row">${myGemBoxes}</div></div><div class="my-reserved-col"><span class="my-reserved-title">保留卡（${me.reserved.length}/3）</span><div class="my-reserved-list">${resSlots}</div></div>`;
 
-  $('log-list').innerHTML = game.log.slice().reverse().map((item) => `<div class="log-item ${esc(item.type)}"><span class="log-turn">${item.turn > 0 ? `#${item.turn}` : '开局'}</span><span>${esc(item.text)}</span></div>`).join('');
+  renderLogDrawer(game.log, '#');
 
   if (myTurn && game.phase === 'return_tokens') openReturnModal(); else closeModal('return-modal');
   if (myTurn && game.phase === 'choose_noble') openNobleModal(); else closeModal('noble-modal');
@@ -530,7 +536,14 @@ function renderActiveGame() {
   else if (gt === 'take6') renderTake6Screen({ room: state.room, game: state.game, youId: state.youId });
   else if (gt === 'modern-art') renderModernArtScreen({ room: state.room, game: state.game, youId: state.youId, bidAmount: state.maBid, onBidChange: (v) => { state.maBid = v; } });
   else if (gt === 'abraca') renderAbracaScreen({ room: state.room, game: state.game, youId: state.youId });
-  else if (gt === 'survive') renderSurviveScreen({ room: state.room, game: state.game, youId: state.youId, selection: state.svSelection });
+  else if (gt === 'survive') renderSurviveScreen({
+    room: state.room,
+    game: state.game,
+    youId: state.youId,
+    selection: state.svSelection,
+    setupValue: state.svSetupValue,
+    onSetupValueChange: (v) => { state.svSetupValue = v; },
+  });
   else renderGemGame();
 }
 
@@ -543,7 +556,7 @@ function handleRoomUpdate(payload) {
     state.lastLogId = 0; state.lastTurnKey = '';
     state.selectedTokens = []; state.fsCustomBid = 1;
     state.llSelectedCardId = null; state.llSelectedTargetId = null; state.llSelectedGuess = null;
-    state.skCustomBid = 1; state.azPick = null; state.svSelection = null;
+    state.skCustomBid = 1; state.azPick = null; state.svSelection = null; state.svSetupValue = 6;
     ['result-modal', 'return-modal', 'noble-modal', 'card-modal'].forEach(closeModal);
     showScreen('waiting');
     renderWaiting();
@@ -614,15 +627,9 @@ function bindEvents() {
     state.createGameType = btn.dataset.gameType;
     $('create-game-group').querySelectorAll('.game-pick-btn').forEach((b) => b.classList.toggle('active', b === btn));
   });
-  $('create-count-group').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-count]');
-    if (!btn) return;
-    state.createMaxPlayers = Number(btn.dataset.count);
-    $('create-count-group').querySelectorAll('.chip-btn').forEach((b) => b.classList.toggle('active', b === btn));
-  });
   $('btn-create-room').addEventListener('click', () => {
     const name = $('player-name').value.trim();
-    state.socket.emit('room:create', { name, maxPlayers: state.createMaxPlayers, gameType: state.createGameType }, (res) => {
+    state.socket.emit('room:create', { name, gameType: state.createGameType }, (res) => {
       if (!res || !res.ok) return showToast((res && res.error) || '创建失败', 'error');
       state.token = res.token; saveSession(res.code, res.token, name); history.replaceState(null, '', `?room=${res.code}`);
       showToast(`已创建「${GAME_NAMES[res.gameType]}」房间 ${res.code}`, 'success');
@@ -646,7 +653,6 @@ function bindEvents() {
   $('btn-copy-code').addEventListener('click', async () => { if (!state.room) return; try { await navigator.clipboard.writeText(state.room.code); showToast(`已复制房间码：${state.room.code}`, 'success'); } catch { showToast(state.room.code); } });
   $('btn-copy-link').addEventListener('click', async () => { if (!state.room) return; const url = `${location.origin}/?room=${state.room.code}`; try { await navigator.clipboard.writeText(url); showToast('已复制邀请链接', 'success'); } catch { showToast(url); } });
   document.querySelectorAll('[data-wait-game]').forEach((b) => b.addEventListener('click', () => state.socket.emit('room:setGameType', { gameType: b.dataset.waitGame }, (r) => { if (!r.ok) showToast(r.error, 'error'); })));
-  document.querySelectorAll('[data-wait-max]').forEach((b) => b.addEventListener('click', () => state.socket.emit('room:setMaxPlayers', { maxPlayers: Number(b.dataset.waitMax) }, (r) => { if (!r.ok) showToast(r.error, 'error'); })));
   $('btn-add-ai').addEventListener('click', () => state.socket.emit('room:addAI', {}, (r) => { if (!r.ok) showToast(r.error, 'error'); }));
   $('btn-start-game').addEventListener('click', () => state.socket.emit('game:start', {}, (r) => { if (!r.ok) showToast(r.error, 'error'); }));
   $('waiting-seats').addEventListener('click', (e) => { const b = e.target.closest('[data-kick]'); if (b) state.socket.emit('room:removeMember', { memberId: b.dataset.kick }, (r) => { if (!r.ok) showToast(r.error, 'error'); }); });
@@ -876,6 +882,14 @@ function bindEvents() {
     if (e.target.closest('#sv-btn-clear-sel')) { state.svSelection = null; return renderActiveGame(); }
     if (e.target.closest('#sv-btn-cancel-hand')) { state.svSelection = null; return sendAction({ type: 'cancel_hand_monster' }); }
     if (e.target.closest('#sv-btn-skip-cr')) { state.svSelection = null; return sendAction({ type: 'skip_creature' }); }
+    if (e.target.closest('#sv-btn-auto-one')) { sound.chip(); return sendAction({ type: 'auto_place_one' }); }
+
+    const pickValBtn = e.target.closest('[data-sv-pick-val]');
+    if (pickValBtn && !pickValBtn.disabled) {
+      state.svSetupValue = Number(pickValBtn.dataset.svPickVal);
+      sound.chip();
+      return renderActiveGame();
+    }
 
     const handBtn = e.target.closest('[data-sv-hand]');
     if (handBtn && !handBtn.disabled) {
@@ -885,6 +899,22 @@ function bindEvents() {
     }
 
     if (!isMyTurn()) return;
+
+    // 0) 开局布放：点击空岛屿落人 / 点击近海落船
+    const setupLandEl = e.target.closest('[data-sv-setup-land]');
+    if (setupLandEl && game.phase === 'setup_explorers') {
+      const hexId = setupLandEl.dataset.svSetupLand;
+      const val = state.svSetupValue;
+      sound.chip();
+      return sendAction({ type: 'place_explorer', value: val, hexId }, () => {
+        showToast(`已将 ${val} 分探险者暗放到岛屿（请牢记位置）`, 'info');
+      });
+    }
+    const setupBoatEl = e.target.closest('[data-sv-setup-boat]');
+    if (setupBoatEl && game.phase === 'setup_boats') {
+      sound.reserve();
+      return sendAction({ type: 'place_boat', hexId: setupBoatEl.dataset.svSetupBoat });
+    }
 
     // 1) 优先命中高亮目的地（最顶层热区，避免被船/海怪遮挡）
     const destEl = e.target.closest('[data-sv-dest]');

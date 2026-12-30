@@ -110,6 +110,7 @@ export function renderAzulScreen({ room, game, youId, pick }) {
         ${centerHtml || '<span class="muted">暂无剩余瓷砖</span>'}
       </div>
     </div>
+    ${game.lastAction ? `<div class="live-feed-line">最新动态：${esc(game.lastAction.text)}</div>` : ''}
     ${game.lastRoundScoreNote ? `<div class="az-score-note">${esc(game.lastRoundScoreNote)}</div>` : ''}
   `;
 
@@ -178,10 +179,9 @@ export function renderAzulScreen({ room, game, youId, pick }) {
     </div>
     <div class="az-matrix">${rowsHtml}</div>
     <button type="button" class="az-floor-bar ${floorCanClick ? 'can-place' : ''}" ${floorCanClick ? 'data-az-row="-1"' : 'disabled'}>
-      <span class="az-floor-title">地板扣分区 ${floorCanClick ? '（点此直接丢）' : '（溢出的砖/先手标记掉此扣分，最低0分）'}</span>
+      <span class="az-floor-title">地板扣分区 ${floorCanClick ? '（点此弃置）' : ''}</span>
       <div class="az-floor-slots">${floorSlots}</div>
     </button>
-    <div class="az-score-cheat">计分：孤立 <b>+1</b> · 横/竖连线按整条长度累加 · 终局：整行 <b>+2</b> / 整列 <b>+7</b> / 集齐5同色 <b>+10</b></div>
   `;
 
   // 对手迷你墙预览
@@ -198,6 +198,7 @@ export function renderAzulScreen({ room, game, youId, pick }) {
           <div class="opp-name-wrap">
             <span class="opp-name">${esc(p.name)}</span>
             ${p.isAI ? '<span class="badge ai">AI</span>' : ''}
+            ${isAct ? '<span class="badge active-pill">挑砖中</span>' : ''}
           </div>
           <span class="score-badge">${p.score}分</span>
         </div>

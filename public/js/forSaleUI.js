@@ -66,7 +66,9 @@ export function renderForSaleScreen({ room, game, youId, customBid, onCustomBidC
 
     let statusPill = '';
     if (game.phase === 'bidding') {
-      if (p.passedThisRound) {
+      if (isAct) {
+        statusPill = `<span class="fs-state acting">叫价中${p.currentBid > 0 ? ` ($${p.currentBid}k)` : ''}</span>`;
+      } else if (p.passedThisRound) {
         statusPill = '<span class="fs-state pass">已放弃</span>';
       } else if (p.currentBid > 0) {
         statusPill = `<span class="fs-state bid">叫价 ${fmtMoney(p.currentBid)}</span>`;
@@ -133,7 +135,7 @@ export function renderForSaleScreen({ room, game, youId, customBid, onCustomBidC
         <div class="fs-stage-title">第一阶段 · 公开竞拍买房（剩余牌堆 ${game.remainingPropertyDeck} 张）</div>
         <div class="fs-high-bid">当前最高叫价：<strong>${fmtMoney(game.highestBid)}</strong>${game.highestBidderId ? `（${esc((game.players.find((p) => p.id === game.highestBidderId) || {}).name || '')}）` : '（无人出价）'}</div>
       </div>
-      <div class="fs-cheat-strip">行情速查：房产编号 <b>1–30</b> · 卖房支票面额 <b>$0k</b>、<b>$2k–$15k</b>（各2张，<b>无$1k</b>）· 放弃只扣自己叫价的一半（向下取整）</div>
+      ${game.lastAction ? `<div class="live-feed-line">最新动态：${esc(game.lastAction.text)}</div>` : ''}
 
       <div class="fs-market-row">${cardsHtml}</div>
 

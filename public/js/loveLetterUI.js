@@ -68,6 +68,7 @@ export function renderLoveLetterScreen({ room, game, youId, selectedCardId, sele
           <div class="opp-name-wrap">
             <span class="opp-name">${esc(p.name)}</span>
             ${p.isAI ? '<span class="badge ai">AI</span>' : ''}
+            ${isAct ? '<span class="badge active-pill">出牌中</span>' : ''}
             ${p.protected ? '<span class="badge ll-shield">免疫</span>' : ''}
             ${!p.alive ? '<span class="badge off">已出局</span>' : ''}
           </div>

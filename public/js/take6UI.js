@@ -123,7 +123,7 @@ export function renderTake6Screen({ room, game, youId }) {
       return `<span class="t6-res-chip">${esc(r.playerName)}(${r.card.value})→排${r.rowIdx + 1}</span>`;
     }).join('');
   } else {
-    resBar.innerHTML = '<span class="t6-res-lbl">速懂规则：<b>①</b> 全员同时暗出 1 张 → <b>②</b> 从小到大接在最接近的小数字末尾 → <b>③</b> 第 6 张吃整排牛头 · <b>牛头最少夺冠！</b></span>';
+    resBar.innerHTML = `<span class="t6-res-lbl">第 ${game.turn}/${game.totalTurns} 回合 · 全员同时暗出 1 张牌（吃牛头最少者胜）</span>`;
   }
 
   // 底部手牌（每张直接标注风险预演）

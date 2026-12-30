@@ -91,6 +91,7 @@ export function renderSkullScreen({ room, game, youId, customBid, onCustomBidCha
           <div class="opp-name-wrap">
             <span class="opp-name">${esc(p.name)}${isSelf ? '（我）' : ''}</span>
             ${p.isAI ? '<span class="badge ai">AI</span>' : ''}
+            ${isAct ? `<span class="badge active-pill">${game.phase === 'flip' ? '翻牌中' : game.phase === 'bid' ? '竞价中' : '行动中'}</span>` : ''}
             ${p.passed && game.phase === 'bid' ? '<span class="badge off">放弃</span>' : ''}
             ${!p.alive ? '<span class="badge off">出局</span>' : ''}
           </div>
@@ -120,12 +121,11 @@ export function renderSkullScreen({ room, game, youId, customBid, onCustomBidCha
     } else {
       ctrl.innerHTML = `
         <div class="sk-pick-wrap">
-          <span class="sk-ctrl-lbl">请选择首张暗放圆盘（只有自己知道是什么）：</span>
+          <span class="sk-ctrl-lbl">请暗放首张圆盘</span>
           <div class="sk-disc-btns">
             <button type="button" class="btn sk-btn-flower" data-sk-place="flower" ${me.handFlowers > 0 ? '' : 'disabled'}>${skullDiscSvg('flower', 28)} 放玫瑰 (${me.handFlowers})</button>
             <button type="button" class="btn sk-btn-skull" data-sk-place="skull" ${me.handSkulls > 0 ? '' : 'disabled'}>${skullDiscSvg('skull', 28)} 放骷髅 (${me.handSkulls})</button>
           </div>
-          <span class="sk-guide-note"><b>玫瑰</b> = 安全（方便自己翻） · <b>骷髅</b> = 陷阱（坑抢挑战的对手） · <b>赢 2 次挑战夺冠</b></span>
         </div>
       `;
     }
@@ -177,7 +177,7 @@ export function renderSkullScreen({ room, game, youId, customBid, onCustomBidCha
       <span class="sk-pool-pill">${skullDiscSvg('flower', 20)} 玫瑰 <b>${me.handFlowers ?? 0}</b>（总${me.poolFlowers ?? 0}）</span>
       <span class="sk-pool-pill">${skullDiscSvg('skull', 20)} 骷髅 <b>${me.handSkulls ?? 0}</b>（总${me.poolSkulls ?? 0}）</span>
       <span class="sk-pool-pill gold">胜场 <b>${me.score}/2</b></span>
-      <span class="sk-guide-inline">①暗放 → ②加垫/叫价 → ③先翻自己再翻别人（踩自己骷髅自选弃1盘，踩别人随机弃1盘）</span>
+      ${game.lastAction ? `<span class="sk-guide-inline">动态：${esc(game.lastAction.text)}</span>` : ''}
     </div>
   `;
 

@@ -95,6 +95,7 @@ function createInitialGame(playersInput) {
     seasonCounts: { yoko: 0, krypto: 0, cristin: 0, gitter: 0, lite: 0 },
     artistValues: { yoko: 0, krypto: 0, cristin: 0, gitter: 0, lite: 0 },
     seasonHistory: [],
+    lastSale: null, // 最近一笔公开成交记录（含暗标亮价明细）
     lot: null, // { cards: [...], artistId, type, sellerId, auctioneerId, highestBid, highestBidderId, passedIds, turnsLeft, sealedBids, fixedPrice }
     players,
     winners: [],
@@ -111,7 +112,7 @@ function getNextIdx(game, idx) {
   return (idx + 1) % game.players.length;
 }
 
-function settleAuctionPayment(game, winnerId, amount) {
+function settleAuctionPayment(game, winnerId, amount, sealedBreakdown = null) {
   const winner = game.players.find((p) => p.id === winnerId);
   const seller = game.players.find((p) => p.id === game.lot.auctioneerId);
   const cards = game.lot.cards;
@@ -121,7 +122,20 @@ function settleAuctionPayment(game, winnerId, amount) {
     seller.cash += amount;
   }
   winner.gallery.push(...cards);
-  const payNote = winner.id === seller.id ? `付给银行 $${amount}k` : `付给 ${seller.name} $${amount}k`;
+  const selfBuy = winner.id === seller.id;
+  game.lastSale = {
+    season: game.season,
+    winnerId: winner.id,
+    winnerName: winner.name,
+    sellerId: seller.id,
+    sellerName: seller.name,
+    selfBuy,
+    amount,
+    auctionType: game.lot.type,
+    cards: cards.map((c) => ({ title: c.title, artistId: c.artistId, artistName: c.artistName })),
+    sealedBreakdown,
+  };
+  const payNote = selfBuy ? `付给银行 $${amount}k` : `付给 ${seller.name} $${amount}k`;
   addLog(game, 'win_prop', `${winner.name} 以 $${amount}k 拍得 ${cards.map((c) => c.title).join(' + ')}（${payNote}）！`);
 }
 
@@ -236,6 +250,10 @@ function beginAuctionForLot(game) {
   lot.highestBidderId = null;
   lot.passedIds = [];
   lot.sealedBids = {};
+  lot.playerBids = {}; // playerId -> { status: 'bid'|'pass'|'waiting'|'buy', amount }
+  for (const p of game.players) {
+    lot.playerBids[p.id] = { status: 'waiting', amount: null };
+  }
 
   if (lot.type === 'fixed') {
     game.phase = 'set_fixed';
@@ -291,9 +309,14 @@ function applyAction(game, playerId, action) {
           winnerId = cand.id;
         }
       }
-      const revealText = game.players.map((x) => `${x.name}:$${game.lot.sealedBids[x.id]}k`).join(' / ');
+      const sealedBreakdown = game.players.map((x) => ({
+        id: x.id,
+        name: x.name,
+        amount: game.lot.sealedBids[x.id],
+      }));
+      const revealText = sealedBreakdown.map((x) => `${x.name}:$${x.amount}k`).join(' / ');
       addLog(game, 'reveal', `暗标亮价：${revealText}`);
-      settleAuctionPayment(game, winnerId, bestAmt);
+      settleAuctionPayment(game, winnerId, bestAmt, sealedBreakdown);
       finishLotAndNextTurn(game);
     }
     return { ok: true };
@@ -397,11 +420,13 @@ function applyAction(game, playerId, action) {
   if (game.phase === 'bid_fixed') {
     if (action.type === 'buy_fixed') {
       if (active.cash < game.lot.fixedPrice) return { ok: false, error: '现金不足以买下' };
+      game.lot.playerBids[active.id] = { status: 'buy', amount: game.lot.fixedPrice };
       settleAuctionPayment(game, active.id, game.lot.fixedPrice);
       finishLotAndNextTurn(game);
       return { ok: true };
     }
     if (action.type === 'pass') {
+      game.lot.playerBids[active.id] = { status: 'pass', amount: null };
       addLog(game, 'pass', `${active.name} 放弃一口价。`);
       game.lot.fixedTurnsLeft -= 1;
       if (game.lot.fixedTurnsLeft <= 0) {
@@ -424,8 +449,10 @@ function applyAction(game, playerId, action) {
       }
       game.lot.highestBid = amt;
       game.lot.highestBidderId = active.id;
+      game.lot.playerBids[active.id] = { status: 'bid', amount: amt };
       addLog(game, 'bid', `${active.name} 出价 $${amt}k。`);
     } else if (action.type === 'pass') {
+      game.lot.playerBids[active.id] = { status: 'pass', amount: null };
       addLog(game, 'pass', `${active.name} 放弃出价。`);
     } else {
       return { ok: false, error: '请选择出价或放弃' };
@@ -450,9 +477,16 @@ function applyAction(game, playerId, action) {
       game.lot.highestBid = amt;
       game.lot.highestBidderId = active.id;
       game.lot.passedIds = []; // 有人加价重新给其他人机会
+      for (const pid of Object.keys(game.lot.playerBids)) {
+        if (pid !== active.id && game.lot.playerBids[pid].status === 'pass') {
+          game.lot.playerBids[pid] = { status: 'waiting', amount: game.lot.playerBids[pid].amount };
+        }
+      }
+      game.lot.playerBids[active.id] = { status: 'bid', amount: amt };
       addLog(game, 'bid', `${active.name} 加价至 $${amt}k！`);
     } else if (action.type === 'pass') {
       if (!game.lot.passedIds.includes(active.id)) game.lot.passedIds.push(active.id);
+      game.lot.playerBids[active.id] = { status: 'pass', amount: game.lot.playerBids[active.id] ? game.lot.playerBids[active.id].amount : null };
       addLog(game, 'pass', `${active.name} 暂不跟价。`);
     } else {
       return { ok: false, error: '请选择加价或放弃' };
@@ -495,6 +529,8 @@ function sanitizeStateForPlayer(game, viewerId) {
     seasonCounts: { ...game.seasonCounts },
     artistValues: { ...game.artistValues },
     seasonHistory: game.seasonHistory,
+    lastSale: game.lastSale,
+    sellerId: game.players[game.sellerIndex] ? game.players[game.sellerIndex].id : null,
     lot: game.lot
       ? {
           cards: game.lot.cards.map((c) => ({ ...c })),
@@ -504,6 +540,7 @@ function sanitizeStateForPlayer(game, viewerId) {
           highestBid: game.lot.highestBid,
           highestBidderId: game.lot.highestBidderId,
           fixedPrice: game.lot.fixedPrice,
+          playerBids: { ...(game.lot.playerBids || {}) },
           sealedSubmittedIds: Object.keys(game.lot.sealedBids || {}),
         }
       : null,

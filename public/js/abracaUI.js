@@ -55,6 +55,7 @@ export function renderAbracaScreen({ room, game, youId }) {
           <div class="opp-name-wrap">
             <span class="opp-name">${esc(p.name)}</span>
             ${p.isAI ? '<span class="badge ai">AI</span>' : ''}
+            ${isAct ? '<span class="badge active-pill">施法中</span>' : ''}
             ${p.secretCount > 0 ? `<span class="badge">秘石+${p.secretCount}</span>` : ''}
           </div>
           <span class="score-badge">${p.score}/${game.targetScore}分</span>
@@ -99,8 +100,8 @@ export function renderAbracaScreen({ room, game, youId }) {
     }).join('');
 
     const chainBar = isMyTurn && game.castCountThisTurn > 0
-      ? `<div class="ab-chain-bar"><span>已连续施法 <b>${game.castCountThisTurn}</b> 次！可继续喊 <b>≥ ${game.chainMin}</b> 号，或见好就收。</span><button type="button" class="btn btn-emerald small" id="ab-btn-end-turn">结束回合（补满5石）</button></div>`
-      : `<div class="ab-chain-bar muted-bar">${game.lastAction ? esc(game.lastAction.text) : '推理提示：某法术「编号 = 全副总张数」，排除已出和对手面前的，剩下的就在你手里或牌堆/秘石中！'}</div>`;
+      ? `<div class="ab-chain-bar"><span>已连续施法 <b>${game.castCountThisTurn}</b> 次 · 可继续喊 <b>≥ ${game.chainMin}</b> 号</span><button type="button" class="btn btn-emerald small" id="ab-btn-end-turn">结束回合（补满5石）</button></div>`
+      : `<div class="ab-chain-bar muted-bar">${game.lastAction ? `最新动态：${esc(game.lastAction.text)}` : '等待施法…'}</div>`;
 
     stage.innerHTML = `<div class="ab-spell-grid">${spellBtns}</div>${chainBar}`;
   }

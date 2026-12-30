@@ -338,7 +338,7 @@ function renderGemGame() {
     const isAct = p.id === game.currentPlayerId && game.phase !== 'finished';
     const resHtml = GEM_COLORS.map((c) => `<span class="mini-resource">${gemSvg(c, 12)}<span class="disc">${p.bonuses[c]}</span>/<span class="tok">${p.tokens[c]}</span></span>`).join('') + (p.tokens.gold > 0 ? `<span class="mini-resource">${gemSvg('gold', 12)}<span class="tok">${p.tokens.gold}</span></span>` : '');
     const reservedPills = p.reserved.map((r) => r.hidden ? `<span class="res-dot lv${r.level} blind">?·${r.level}</span>` : `<span class="res-dot lv${r.level}" data-inspect-opp="${esc(p.id)}" data-card-id="${esc(r.id)}">${r.level}级</span>`).join('');
-    return `<div class="opp-card ${isAct ? 'active-turn' : ''}"><div class="opp-top"><div class="opp-name-wrap"><span class="opp-name">${esc(p.name)}</span>${p.isAI ? '<span class="badge ai">AI</span>' : ''}</div><span class="score-badge">${crownSvg(12)}${p.score}</span></div><div class="opp-stats">${resHtml}</div><div class="opp-foot"><span>筹 ${p.tokenCount}/10 · 牌 ${p.cardsCount} · 贵 ${p.nobles.length}</span><div class="opp-reserved-pills">${reservedPills || '<span>无留牌</span>'}</div></div></div>`;
+    return `<div class="opp-card ${isAct ? 'active-turn' : ''}"><div class="opp-top"><div class="opp-name-wrap"><span class="opp-name">${esc(p.name)}</span>${p.isAI ? '<span class="badge ai">AI</span>' : ''}${isAct ? '<span class="badge active-pill">行动中</span>' : ''}</div><span class="score-badge">${crownSvg(12)}${p.score}</span></div><div class="opp-stats">${resHtml}</div><div class="opp-foot"><span>筹 ${p.tokenCount}/10 · 牌 ${p.cardsCount} · 贵 ${p.nobles.length}</span><div class="opp-reserved-pills">${reservedPills || '<span>无留牌</span>'}</div></div></div>`;
   }).join('');
 
   $('nobles-list').innerHTML = game.nobles.length > 0 ? game.nobles.map((n) => renderNobleHtml(n, me, false)).join('') : '<span class="muted">贵族已全部被迎回</span>';
@@ -360,10 +360,12 @@ function renderGemGame() {
   }).join('');
 
   const guideEl = $('guide-tip');
-  if (myTurn && game.phase === 'action') {
+  if (game.lastAction && game.lastAction.turn > 0) {
+    guideEl.innerHTML = `<span class="live-inline-tag">上步</span> ${esc(game.lastAction.text)}`;
+  } else if (myTurn && game.phase === 'action') {
     const affordCount = [...game.board[1], ...game.board[2], ...game.board[3], ...me.reserved].filter((c) => calcPayment(me, c).affordable).length;
-    guideEl.innerHTML = affordCount > 0 ? `亮金框 <strong>${affordCount} 张</strong>可购，或拿宝石` : '点击筹码拿宝石（3异色 / 2同色堆≥4）';
-  } else guideEl.innerHTML = '点任意卡片可查看实付明细';
+    guideEl.innerHTML = affordCount > 0 ? `亮金框 <strong>${affordCount} 张</strong>可购` : '选宝石或购/留发展卡';
+  } else guideEl.innerHTML = '等待开局行动';
   renderBankSummary(me);
 
   const myDash = $('my-dashboard');

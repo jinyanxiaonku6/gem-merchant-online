@@ -47,7 +47,7 @@ class RoomManager {
     return clean || fallback;
   }
 
-  createRoom({ hostName, gameType = 'gem-merchant', socketId }) {
+  createRoom({ hostName, gameType = 'gem-merchant', socketId, syncCode = null }) {
     this.cleanupExpired();
     const code = this.generateRoomCode();
     const validType = VALID_GAMES.includes(gameType) ? gameType : 'gem-merchant';
@@ -68,6 +68,7 @@ class RoomManager {
           id: playerId,
           token,
           name: this.sanitizeName(hostName, '房主'),
+          syncCode: syncCode || null,
           isAI: false,
           connected: true,
           socketId,
@@ -86,7 +87,7 @@ class RoomManager {
     return { room, playerId, token };
   }
 
-  joinRoom({ code, name, token, socketId }) {
+  joinRoom({ code, name, token, socketId, syncCode = null }) {
     this.cleanupExpired();
     const normCode = String(code || '').trim().toUpperCase();
     const room = this.rooms.get(normCode);
@@ -103,6 +104,9 @@ class RoomManager {
         }
         existing.connected = true;
         existing.socketId = socketId;
+        if (syncCode !== undefined && syncCode !== null) {
+          existing.syncCode = syncCode || null;
+        }
         if (name && room.status === 'waiting') {
           existing.name = this.sanitizeName(name, existing.name);
         }
@@ -127,6 +131,7 @@ class RoomManager {
       id: playerId,
       token: newToken,
       name: displayName,
+      syncCode: syncCode || null,
       isAI: false,
       connected: true,
       socketId,
@@ -249,6 +254,16 @@ class RoomManager {
 
     room.updatedAt = Date.now();
     return { room, deleted: false, memberId: session.playerId };
+  }
+
+  setMemberSyncCode(roomCode, playerId, syncCode) {
+    const room = this.rooms.get(roomCode);
+    if (!room) return false;
+    const member = room.members.find((m) => !m.isAI && m.id === playerId);
+    if (!member) return false;
+    member.syncCode = syncCode || null;
+    room.updatedAt = Date.now();
+    return true;
   }
 
   getRoom(code) {

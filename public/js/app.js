@@ -10,7 +10,19 @@ import { renderModernArtScreen, renderModernArtSeasonSummaryHtml } from './moder
 import { renderAbracaScreen, renderAbracaRoundSummaryHtml } from './abracaUI.js';
 import { renderSurviveScreen } from './surviveUI.js';
 import { renderLogDrawer, setLogDrawerContext, setLogDrawerFilter } from './logUI.js';
-import { recordMatchIfFinished, renderHistoryModalHtml, clearHistory } from './history.js';
+import {
+  recordMatchIfFinished,
+  renderHistoryModalHtml,
+  renderLobbySyncBarHtml,
+  clearHistory,
+  getSyncCode,
+  clearSyncCode,
+  fetchSyncStatus,
+  apiCreateSyncCode,
+  apiLoginSyncCode,
+  apiRefreshCloudHistory,
+  apiPushSingleMatch,
+} from './history.js';
 import { RULES_DATA } from './rulesData.js';
 import { sound } from './sound.js';
 
@@ -59,10 +71,14 @@ const state = {
   // 逃离绝命岛
   svSelection: null, // { kind: 'explorer'|'boat'|'creature', id }
   svSetupValue: 6,
-  // 规则弹窗 & 对局记录筛选
+  // 规则弹窗 & 对局记录筛选 & 云端登录码同步
   ruleGame: 'gem-merchant',
   ruleMode: 'brief', // 'brief' | 'detailed'
   histFilter: 'all',
+  cloudSyncEnabled: false,
+  syncCode: getSyncCode(),
+  syncBusy: false,
+  syncNote: '',
   // 音效去重 & 受击状态追踪
   lastLogId: 0,
   lastTurnKey: '',
@@ -677,13 +693,142 @@ function handleRoomUpdate(payload) {
   renderActiveGame();
   handleSoundEffects();
   if (state.game.phase === 'finished') {
-    recordMatchIfFinished({ room: state.room, game: state.game, youId: state.youId, gameNames: GAME_NAMES });
+    const entry = recordMatchIfFinished({ room: state.room, game: state.game, youId: state.youId, gameNames: GAME_NAMES });
+    if (entry && state.syncCode && state.cloudSyncEnabled) {
+      apiPushSingleMatch(state.syncCode, $('player-name').value.trim(), entry).then(() => {
+        if (!$('history-modal').classList.contains('hidden')) renderHistoryModal();
+      });
+    }
     openResultModal();
   } else closeModal('result-modal');
 }
 
+function renderLobbySyncBar() {
+  const el = $('lobby-sync-bar');
+  if (!el) return;
+  el.innerHTML = renderLobbySyncBarHtml({
+    cloudEnabled: state.cloudSyncEnabled,
+    syncCode: state.syncCode,
+    syncing: state.syncBusy,
+  });
+}
+
 function renderHistoryModal() {
-  $('history-body').innerHTML = renderHistoryModalHtml(state.histFilter, GAME_NAMES);
+  $('history-body').innerHTML = renderHistoryModalHtml(state.histFilter, GAME_NAMES, {
+    cloudEnabled: state.cloudSyncEnabled,
+    syncCode: state.syncCode,
+    syncing: state.syncBusy,
+    syncNote: state.syncNote,
+  });
+}
+
+function renderSyncViews() {
+  renderLobbySyncBar();
+  if (!$('history-modal').classList.contains('hidden')) renderHistoryModal();
+}
+
+function notifyRoomSyncCode() {
+  if (state.socket && state.connected && state.room) {
+    state.socket.emit('player:setSyncCode', { syncCode: state.syncCode || null });
+  }
+}
+
+function applySyncedNickname(nick) {
+  if (!nick) return;
+  const input = $('player-name');
+  if (input && !input.value.trim()) {
+    input.value = nick;
+    try { localStorage.setItem(NAME_KEY, nick); } catch {}
+  }
+}
+
+async function handleCreateSyncCode() {
+  if (state.syncBusy) return;
+  state.syncBusy = true;
+  renderSyncViews();
+  try {
+    const res = await apiCreateSyncCode({ nickname: $('player-name').value.trim() });
+    if (!res || !res.ok) {
+      showToast((res && res.error) || '生成登录码失败', 'error');
+      return;
+    }
+    state.syncCode = res.code;
+    state.syncNote = res.mergedCount > 0 ? `已合并上传本机 ${res.mergedCount} 局战绩` : '已就绪';
+    notifyRoomSyncCode();
+    showToast(`专属登录码已生成：${res.code}（已开启云端同步）`, 'success');
+  } finally {
+    state.syncBusy = false;
+    renderSyncViews();
+  }
+}
+
+async function handleLoginSyncCode(rawCode, { silentIfEmpty = false } = {}) {
+  const code = String(rawCode || '').trim();
+  if (!code) {
+    if (!silentIfEmpty) showToast('请输入登录码（如 FC-8K3M-92QP）', 'error');
+    return;
+  }
+  if (state.syncBusy) return;
+  state.syncBusy = true;
+  renderSyncViews();
+  try {
+    const res = await apiLoginSyncCode({ code, nickname: $('player-name').value.trim() });
+    if (!res || !res.ok) {
+      showToast((res && res.error) || '登录码无效，请核对后重试', 'error');
+      return;
+    }
+    state.syncCode = res.code;
+    applySyncedNickname(res.nickname);
+    state.syncNote = `共同步 ${(res.matches || []).length} 局${res.mergedCount > 0 ? `（含本机合并 ${res.mergedCount} 局）` : ''}`;
+    notifyRoomSyncCode();
+    showToast(`云端同步成功：${res.code}（共 ${(res.matches || []).length} 局战绩）`, 'success');
+  } finally {
+    state.syncBusy = false;
+    renderSyncViews();
+  }
+}
+
+async function handleRefreshCloudHistory({ silent = false } = {}) {
+  if (!state.syncCode || !state.cloudSyncEnabled || state.syncBusy) return;
+  state.syncBusy = true;
+  renderSyncViews();
+  try {
+    const res = await apiRefreshCloudHistory(state.syncCode, $('player-name').value.trim());
+    if (res && res.ok) {
+      applySyncedNickname(res.nickname);
+      state.syncNote = `已与云端同步（共 ${(res.matches || []).length} 局）`;
+      if (!silent) showToast(`已同步云端最新战绩（共 ${(res.matches || []).length} 局）`, 'success');
+    } else if (!silent) {
+      showToast((res && res.error) || '云端同步失败', 'error');
+    }
+  } finally {
+    state.syncBusy = false;
+    renderSyncViews();
+  }
+}
+
+async function initCloudSync() {
+  renderLobbySyncBar();
+  state.cloudSyncEnabled = await fetchSyncStatus();
+  renderSyncViews();
+
+  const params = new URLSearchParams(window.location.search);
+  const urlSync = (params.get('sync') || '').trim();
+  if (urlSync) {
+    params.delete('sync');
+    const qs = params.toString();
+    history.replaceState(null, '', qs ? `?${qs}` : '/');
+    if (state.cloudSyncEnabled) {
+      await handleLoginSyncCode(urlSync);
+    } else {
+      showToast('云端同步尚未启用，请稍后再试', 'error');
+    }
+    return;
+  }
+
+  if (state.cloudSyncEnabled && state.syncCode) {
+    await handleRefreshCloudHistory({ silent: true });
+  }
 }
 
 function openModernArtReplayModal(idx = -1) {
@@ -744,7 +889,7 @@ function initSocket() {
     const saved = loadSession();
     const urlRoom = (new URLSearchParams(window.location.search).get('room') || '').toUpperCase();
     if (saved && saved.code && saved.token && (!urlRoom || urlRoom === saved.code)) {
-      socket.emit('room:join', { code: saved.code, token: saved.token, name: $('player-name').value }, (res) => {
+      socket.emit('room:join', { code: saved.code, token: saved.token, name: $('player-name').value, syncCode: state.syncCode }, (res) => {
         if (res && res.ok) { state.token = res.token; if (res.reconnected) showToast(`已回到房间 ${res.code}`, 'success'); }
         else clearSession();
       });
@@ -769,7 +914,7 @@ function bindEvents() {
   });
   $('btn-create-room').addEventListener('click', () => {
     const name = $('player-name').value.trim();
-    state.socket.emit('room:create', { name, gameType: state.createGameType }, (res) => {
+    state.socket.emit('room:create', { name, gameType: state.createGameType, syncCode: state.syncCode }, (res) => {
       if (!res || !res.ok) return showToast((res && res.error) || '创建失败', 'error');
       state.token = res.token; saveSession(res.code, res.token, name); history.replaceState(null, '', `?room=${res.code}`);
       showToast(`已创建「${GAME_NAMES[res.gameType]}」房间 ${res.code}`, 'success');
@@ -781,7 +926,7 @@ function bindEvents() {
     const code = $('join-code').value.trim().toUpperCase();
     if (!code) return showToast('请输入 4 位房间码', 'error');
     const saved = loadSession();
-    state.socket.emit('room:join', { code, name, token: saved && saved.code === code ? saved.token : undefined }, (res) => {
+    state.socket.emit('room:join', { code, name, token: saved && saved.code === code ? saved.token : undefined, syncCode: state.syncCode }, (res) => {
       if (!res || !res.ok) return showToast((res && res.error) || '加入失败', 'error');
       state.token = res.token; saveSession(res.code, res.token, name); history.replaceState(null, '', `?room=${res.code}`);
       showToast(`已进入房间 ${res.code}`, 'success');
@@ -803,7 +948,45 @@ function bindEvents() {
   document.body.addEventListener('click', (e) => {
     if (e.target.dataset && e.target.dataset.close) closeModal(e.target.dataset.close);
     if (e.target.closest('[data-open-log]')) $('log-drawer').classList.toggle('hidden');
-    if (e.target.closest('[data-open-history]')) { renderHistoryModal(); openModal('history-modal'); }
+    if (e.target.closest('[data-open-history]')) {
+      renderHistoryModal();
+      openModal('history-modal');
+      if (state.syncCode && state.cloudSyncEnabled) handleRefreshCloudHistory({ silent: true });
+    }
+    if (e.target.closest('[data-sync-create]')) {
+      handleCreateSyncCode();
+    }
+    if (e.target.closest('#btn-sync-login')) {
+      const inp = $('sync-code-input');
+      handleLoginSyncCode(inp ? inp.value : '');
+    }
+    if (e.target.closest('[data-sync-refresh]')) {
+      handleRefreshCloudHistory({ silent: false });
+    }
+    if (e.target.closest('[data-sync-copy-code]')) {
+      if (!state.syncCode) return;
+      navigator.clipboard.writeText(state.syncCode)
+        .then(() => showToast(`已复制登录码：${state.syncCode}`, 'success'))
+        .catch(() => showToast(state.syncCode));
+    }
+    if (e.target.closest('[data-sync-copy-link]')) {
+      if (!state.syncCode) return;
+      const url = `${location.origin}/?sync=${encodeURIComponent(state.syncCode)}`;
+      navigator.clipboard.writeText(url)
+        .then(() => showToast('已复制一键同步链接，发到手机点开即可同步！', 'success'))
+        .catch(() => showToast(url));
+    }
+    if (e.target.closest('[data-sync-logout]')) {
+      if (confirm(`确认退出当前登录码（${state.syncCode}）？\n云端数据会永久保留，之后随时可凭登录码重新登录。`)) {
+        clearSyncCode();
+        clearHistory();
+        state.syncCode = null;
+        state.syncNote = '';
+        notifyRoomSyncCode();
+        renderSyncViews();
+        showToast('已退出登录码（云端战绩仍安全保留）', 'info');
+      }
+    }
     const histFilter = e.target.closest('[data-hist-filter]');
     if (histFilter) { state.histFilter = histFilter.dataset.histFilter; renderHistoryModal(); }
     if (e.target.closest('#btn-clear-history')) {
@@ -819,6 +1002,11 @@ function bindEvents() {
     if (ruleModeBtn) switchRuleMode(ruleModeBtn.dataset.ruleMode);
     if (e.target.closest('[data-toggle-sound]')) { sound.enabled = !sound.enabled; document.querySelectorAll('.sound-toggle-btn').forEach((b) => { b.textContent = sound.enabled ? '音效开' : '音效关'; }); }
     if (e.target.closest('[data-leave-ingame]')) { if (confirm('确认退出当前房间？')) leaveRoom(); }
+  });
+  $('history-modal').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target && e.target.id === 'sync-code-input') {
+      handleLoginSyncCode(e.target.value);
+    }
   });
   $('btn-lobby-rules').addEventListener('click', () => { switchRuleTab(state.createGameType); openModal('rules-modal'); });
   $('btn-close-log').addEventListener('click', () => $('log-drawer').classList.add('hidden'));
@@ -1151,3 +1339,4 @@ function bindEvents() {
 
 bindEvents();
 initSocket();
+initCloudSync();

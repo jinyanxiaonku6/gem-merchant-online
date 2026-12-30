@@ -6,6 +6,7 @@ const express = require('express');
 const { Server } = require('socket.io');
 
 const { RoomManager, GAME_SPECS } = require('./src/roomManager');
+const db = require('./src/db');
 const gemEngine = require('./src/gameEngine');
 const { chooseAIAction: chooseGemAI } = require('./src/ai');
 const forSaleEngine = require('./src/forSaleEngine');
@@ -37,6 +38,8 @@ const GAMES = {
   'survive':      { name: '逃离绝命岛', engine: surviveEngine, ai: chooseSurviveAI },
 };
 
+const GAME_NAMES = Object.fromEntries(Object.entries(GAMES).map(([k, v]) => [k, v.name]));
+
 const PORT = Number(process.env.PORT) || 3000;
 const app = express();
 const server = http.createServer(app);
@@ -48,6 +51,7 @@ const io = new Server(server, {
 
 const rooms = new RoomManager();
 
+app.use(express.json({ limit: '512kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/health', (_req, res) => {
@@ -55,6 +59,7 @@ app.get('/health', (_req, res) => {
     ok: true,
     service: 'fangcun-boardgame-hub',
     games: Object.keys(GAMES),
+    cloudSync: db.isEnabled(),
     rooms: rooms.rooms.size,
     uptime: Math.floor(process.uptime()),
   });
@@ -63,11 +68,65 @@ app.get('/health', (_req, res) => {
 app.get('/api/meta', (_req, res) => {
   res.json({
     name: '方寸桌游局',
+    cloudSync: db.isEnabled(),
     games: Object.entries(GAMES).map(([id, g]) => {
       const spec = GAME_SPECS[id] || { min: 2, max: 4 };
       return { id, name: g.name, min: spec.min, max: spec.max };
     }),
   });
+});
+
+// ==================== Turso 云端登录码同步 API ====================
+app.get('/api/sync/status', async (_req, res) => {
+  if (!db.isEnabled()) await db.initDb();
+  res.json({ ok: true, enabled: db.isEnabled() });
+});
+
+app.post('/api/sync/create', async (req, res) => {
+  try {
+    if (!db.isEnabled()) await db.initDb();
+    const { nickname = '', localMatches = [] } = req.body || {};
+    const out = await db.createProfile({ nickname, localMatches });
+    res.status(out.ok ? 200 : 503).json(out);
+  } catch (err) {
+    console.error('[API /api/sync/create]', err.message);
+    res.status(500).json({ ok: false, error: '云端生成登录码失败，请稍后重试' });
+  }
+});
+
+app.post('/api/sync/login', async (req, res) => {
+  try {
+    if (!db.isEnabled()) await db.initDb();
+    const { code = '', nickname = '', localMatches = [] } = req.body || {};
+    const out = await db.loginProfile({ code, nickname, localMatches });
+    res.status(out.ok ? 200 : 400).json(out);
+  } catch (err) {
+    console.error('[API /api/sync/login]', err.message);
+    res.status(500).json({ ok: false, error: '云端登录同步失败，请稍后重试' });
+  }
+});
+
+app.get('/api/sync/history', async (req, res) => {
+  try {
+    if (!db.isEnabled()) await db.initDb();
+    const out = await db.getProfileHistory(req.query.code || '');
+    res.status(out.ok ? 200 : 400).json(out);
+  } catch (err) {
+    console.error('[API /api/sync/history]', err.message);
+    res.status(500).json({ ok: false, error: '拉取云端对局记录失败' });
+  }
+});
+
+app.post('/api/sync/push', async (req, res) => {
+  try {
+    if (!db.isEnabled()) await db.initDb();
+    const { code = '', nickname = '', matches = [] } = req.body || {};
+    const out = await db.pushMatches({ code, nickname, matches });
+    res.status(out.ok ? 200 : 400).json(out);
+  } catch (err) {
+    console.error('[API /api/sync/push]', err.message);
+    res.status(500).json({ ok: false, error: '上传对局记录失败' });
+  }
 });
 
 app.get('*', (_req, res) => {
@@ -141,6 +200,9 @@ function scheduleNext(room) {
   if (!room.game) return;
   if (room.game.phase === 'finished') {
     room.status = 'finished';
+    db.recordFinishedGameForRoom(room, GAME_NAMES).catch((err) => {
+      console.error('[DB] auto-record failed:', err.message);
+    });
     return;
   }
 
@@ -332,6 +394,7 @@ io.on('connection', (socket) => {
         hostName: payload.name,
         gameType: payload.gameType,
         socketId: socket.id,
+        syncCode: db.normalizeSyncCode(payload.syncCode),
       });
       socket.join(room.code);
       cb && cb({ ok: true, code: room.code, playerId, token, gameType: room.gameType });
@@ -348,6 +411,7 @@ io.on('connection', (socket) => {
         name: payload.name,
         token: payload.token,
         socketId: socket.id,
+        syncCode: payload.syncCode === undefined ? undefined : db.normalizeSyncCode(payload.syncCode),
       });
       if (!res.ok) return cb && cb(res);
       socket.join(res.room.code);
@@ -467,6 +531,14 @@ io.on('connection', (socket) => {
     cb && cb({ ok: true });
   });
 
+  socket.on('player:setSyncCode', (payload = {}, cb) => {
+    const s = rooms.getSession(socket.id);
+    if (!s) return cb && cb({ ok: true });
+    const norm = payload.syncCode ? db.normalizeSyncCode(payload.syncCode) : null;
+    rooms.setMemberSyncCode(s.roomCode, s.playerId, norm);
+    cb && cb({ ok: true, syncCode: norm });
+  });
+
   socket.on('disconnect', () => {
     const left = rooms.leaveBySocket(socket.id, false);
     if (left && left.room) broadcastRoom(left.room);
@@ -475,6 +547,8 @@ io.on('connection', (socket) => {
 
 setInterval(() => rooms.cleanupExpired(), 15 * 60 * 1000).unref();
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Fangcun Boardgame Hub listening on http://0.0.0.0:${PORT}`);
+db.initDb().finally(() => {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Fangcun Boardgame Hub listening on http://0.0.0.0:${PORT} (cloudSync=${db.isEnabled()})`);
+  });
 });

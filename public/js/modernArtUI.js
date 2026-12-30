@@ -34,7 +34,7 @@ function phaseActionLabel(game) {
 function getPlayerStatusBadge(game, p) {
   const isSealed = game.phase === 'bid_sealed';
   const lot = game.lot;
-  const isAct = !isSealed && p.id === game.currentPlayerId && game.phase !== 'finished';
+  const isAct = !isSealed && p.id === game.currentPlayerId && game.phase !== 'finished' && game.phase !== 'season_end';
 
   if (isSealed && lot) {
     return lot.sealedSubmittedIds.includes(p.id)
@@ -59,11 +59,76 @@ function getPlayerStatusBadge(game, p) {
   return '';
 }
 
+export function renderModernArtSeasonSummaryHtml(sum, youId, { showCountdown = false, autoNextAt = null } = {}) {
+  if (!sum) return '<div class="muted">暂无季末结算记录</div>';
+  const artistRows = (sum.artistResults || []).map((a) => {
+    const isTop3 = a.add > 0;
+    return `
+      <div class="ma-ss-artist ${isTop3 ? 'top3' : 'zero'}" style="--ac:${a.color}">
+        <span class="ma-ss-rank">#${a.rank}</span>
+        <span class="ma-ac-dot"></span>
+        <b class="ma-ss-aname">${esc(a.name)}</b>
+        <span class="ma-ss-cnt">本季 ${a.count} 张</span>
+        ${isTop3
+          ? `<span class="ma-ss-bonus">+$${a.add}k</span><span class="ma-ss-price">每张兑现 <b>$${a.payoutPerCard}k</b></span>`
+          : '<span class="ma-ss-zero">未进前三 · $0k 废纸</span>'}
+      </div>
+    `;
+  }).join('');
+
+  const playerRows = (sum.playerPayouts || []).map((p) => {
+    const isMe = p.id === youId;
+    const pills = (p.breakdown || []).length > 0
+      ? p.breakdown.map((b) => `
+          <span class="ma-gal-pill ${b.subtotal > 0 ? 'paid' : 'zero'}" style="border-color:${b.color}">
+            ${esc(b.artistName.split(' ')[0])}×${b.qty} → ${b.subtotal > 0 ? `+$${b.subtotal}k` : '$0k'}
+          </span>
+        `).join('')
+      : '<span class="muted">本季未持有画作</span>';
+    return `
+      <div class="ma-ss-player ${isMe ? 'me' : ''}">
+        <div class="ma-ss-phead">
+          <b>${esc(p.name)}${isMe ? '（我）' : ''}</b>
+          <span class="ma-ss-earn ${p.earned > 0 ? 'pos' : ''}">本季变现 +$${p.earned}k</span>
+        </div>
+        <div class="ma-opp-gal">${pills}</div>
+      </div>
+    `;
+  }).join('');
+
+  const secs = autoNextAt ? Math.max(1, Math.ceil((autoNextAt - Date.now()) / 1000)) : 11;
+  const nextSeasonNum = (sum.season || 1) + 1;
+  const nextBtnHtml = showCountdown
+    ? `<button type="button" class="btn btn-gold" id="ma-btn-next-season" data-countdown-btn data-countdown-at="${autoNextAt || ''}" data-countdown-label="立即进入第 ${nextSeasonNum} 季">立即进入第 ${nextSeasonNum} 季（${secs}）</button>`
+    : '';
+
+  return `
+    <div class="ma-season-card">
+      <div class="ab-round-card-head">
+        <h3>第 ${sum.season} 季结季战报</h3>
+        <span class="ab-round-reason">${esc(sum.triggerText || '本季拍卖结束')}</span>
+      </div>
+      <div class="ma-ss-grid">
+        <div class="ma-ss-col">
+          <div class="ma-ss-sec">画家身价榜单</div>
+          <div class="ma-ss-list">${artistRows}</div>
+        </div>
+        <div class="ma-ss-col">
+          <div class="ma-ss-sec">全员画作变现</div>
+          <div class="ma-ss-list">${playerRows}</div>
+        </div>
+      </div>
+      ${nextBtnHtml ? `<div class="ab-sum-actions">${nextBtnHtml}</div>` : ''}
+    </div>
+  `;
+}
+
 export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChange }) {
   const me = game.players.find((p) => p.id === youId);
   if (!me) return;
 
   const isSealedPhase = game.phase === 'bid_sealed';
+  const isSeasonEnd = game.phase === 'season_end';
   const myTurn = game.currentPlayerId === youId;
   const active = game.players.find((p) => p.id === game.currentPlayerId);
   const currentSellerId = game.lot ? game.lot.auctioneerId : game.sellerId;
@@ -81,6 +146,7 @@ export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChang
   const mySealedDone = game.lot && game.lot.sealedSubmittedIds.includes(youId);
   turnEl.classList.toggle('mine', (isSealedPhase && !mySealedDone) || myTurn);
   if (game.phase === 'finished') turnEl.textContent = '4 季结算结束';
+  else if (isSeasonEnd) turnEl.textContent = `第 ${game.season} 季结季结算 · 查看画作变现`;
   else if (game.phase === 'play_card') turnEl.textContent = myTurn ? '轮到你出画发起拍卖' : `轮到 ${active ? active.name : ''} 出画`;
   else if (game.phase === 'double_pick') {
     if (isDoubleSteal) turnEl.textContent = myTurn ? '双重接盘：可搭售抢当卖家或放弃' : `征询 ${active ? active.name : ''} 是否接盘搭售…`;
@@ -92,7 +158,7 @@ export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChang
   else if (game.phase === 'bid_once') turnEl.textContent = myTurn ? '轮流一次 · 你的报价机会' : `轮到 ${active ? active.name : ''} 报价`;
   else if (game.phase === 'bid_open') turnEl.textContent = myTurn ? '公开竞价 · 请加价或放弃' : `轮到 ${active ? active.name : ''} 竞价`;
 
-  // 顶部画家实时看板（官方左→右顺序：并列左侧优先，附暂列前 3 预计加值）
+  // 顶部画家实时看板
   const rankedArtists = game.artists
     .map((a, idx) => ({ id: a.id, cnt: game.seasonCounts[a.id] || 0, idx }))
     .sort((a, b) => (b.cnt !== a.cnt ? b.cnt - a.cnt : a.idx - b.idx));
@@ -115,39 +181,49 @@ export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChang
     `;
   }).join('');
 
-  // 对手栏（展示卖家标记 + 实时报价/状态 + 本季已购公开画作；资金按官方屏风保密）
+  // 左侧全员画廊对比栏（将本人放最顶部与对手一起对照看画作持有！）
   const myIdx = game.players.findIndex((p) => p.id === youId);
-  const opps = [];
-  for (let i = 1; i < game.players.length; i++) opps.push(game.players[(myIdx + i) % game.players.length]);
+  const orderedPlayers = [];
+  for (let i = 0; i < game.players.length; i++) {
+    orderedPlayers.push(game.players[(myIdx + i) % game.players.length]);
+  }
 
-  $('ma-opponents-col').innerHTML = opps.map((p) => {
-    const isAct = !isSealedPhase && p.id === game.currentPlayerId && game.phase !== 'finished';
-    const isSeller = p.id === currentSellerId && game.phase !== 'finished';
+  $('ma-opponents-col').innerHTML = orderedPlayers.map((p) => {
+    const isSelf = p.id === youId;
+    const isAct = !isSealedPhase && !isSeasonEnd && p.id === game.currentPlayerId && game.phase !== 'finished';
+    const isSeller = !isSeasonEnd && p.id === currentSellerId && game.phase !== 'finished';
     const galCounts = game.artists
       .map((a) => ({ name: a.name.split(' ')[0], cnt: p.gallery.filter((c) => c.artistId === a.id).length, color: a.color }))
       .filter((x) => x.cnt > 0)
       .map((x) => `<span class="ma-gal-pill" style="border-color:${x.color}">${x.name}×${x.cnt}</span>`)
       .join('');
     const badge = getPlayerStatusBadge(game, p);
+    const metaText = isSelf
+      ? `现金 <b class="ma-self-cash">$${p.cash}k</b> · 手牌 ${p.handCount} 张`
+      : `手牌 ${p.handCount} 张 · 资金屏风保密`;
     return `
-      <div class="ma-opp-card ${isAct ? 'active-turn' : ''}">
+      <div class="ma-opp-card ${isSelf ? 'is-self' : ''} ${isAct ? 'active-turn' : ''}">
         <div class="opp-top">
           <div class="opp-name-wrap">
-            <span class="opp-name">${esc(p.name)}</span>
+            <span class="opp-name">${esc(p.name)}${isSelf ? '（我）' : ''}</span>
             ${isSeller ? '<span class="badge">卖家</span>' : ''}
             ${p.isAI ? '<span class="badge ai">AI</span>' : ''}
           </div>
           ${badge}
         </div>
         <div class="ma-opp-sub">
-          <span class="muted">手牌 ${p.handCount} 张 · 资金屏风保密</span>
+          <span class="muted">${metaText}</span>
           <div class="ma-opp-gal">${galCounts || '<span class="muted">本季未购画</span>'}</div>
         </div>
       </div>
     `;
   }).join('');
 
-  // 上笔成交公开栏（含暗标全员亮价明细 / 双重无人搭售免费收入）
+  // 上笔成交公开栏 + 回看历季结算按钮
+  const replaySeasonBtn = game.seasonHistory && game.seasonHistory.length > 0 && !isSeasonEnd
+    ? `<button type="button" class="btn btn-outline small" id="ma-btn-replay-season">回看历季战绩 (${game.seasonHistory.length})</button>`
+    : '';
+
   let lastSaleHtml = '';
   if (game.lastSale) {
     const s = game.lastSale;
@@ -162,22 +238,33 @@ export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChang
       : '';
     lastSaleHtml = `
       <div class="ma-last-sale">
-        <span>上笔成交：<b>${esc(s.winnerName)}</b> ${s.freeKeep ? '收下' : `以 <b>$${s.amount}k</b> 拍得`}「${esc(titles)}」（${payText}）</span>
+        <div class="ma-last-sale-row">
+          <span>上笔成交：<b>${esc(s.winnerName)}</b> ${s.freeKeep ? '收下' : `以 <b>$${s.amount}k</b> 拍得`}「${esc(titles)}」（${payText}）</span>
+          ${replaySeasonBtn}
+        </div>
         ${sealedText}
       </div>
     `;
-  } else if (game.seasonHistory && game.seasonHistory.length > 0) {
+  } else if (replaySeasonBtn) {
     const prev = game.seasonHistory[game.seasonHistory.length - 1];
     lastSaleHtml = `
       <div class="ma-last-sale">
-        <span>第 ${prev.season} 季前三：${prev.top3.map((x) => `${esc(x.name)} +$${x.add}k(总$${x.total}k)`).join(' · ')}</span>
+        <div class="ma-last-sale-row">
+          <span>第 ${prev.season} 季前三：${prev.top3.map((x) => `${esc(x.name)} +$${x.add}k(总$${x.total}k)`).join(' · ')}</span>
+          ${replaySeasonBtn}
+        </div>
       </div>
     `;
   }
 
-  // 中央拍卖舞台
+  // 中央拍卖舞台：季末战绩展示 OR 出画/竞拍舞台
   const stage = $('ma-stage');
-  if (!game.lot) {
+  if (isSeasonEnd && game.lastSeasonSummary) {
+    stage.innerHTML = renderModernArtSeasonSummaryHtml(game.lastSeasonSummary, youId, {
+      showCountdown: true,
+      autoNextAt: game.autoNextAt,
+    });
+  } else if (!game.lot) {
     stage.innerHTML = `
       <div class="ma-idle">
         <div class="ma-turn-banner">
@@ -331,7 +418,7 @@ export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChang
     <div class="ma-my-meta">
       <div class="my-head">
         <span class="my-name">${esc(me.name)}（我）</span>
-        ${youId === currentSellerId && game.phase !== 'finished' ? '<span class="badge">卖家</span>' : ''}
+        ${youId === currentSellerId && game.phase !== 'finished' && !isSeasonEnd ? '<span class="badge">卖家</span>' : ''}
         <span class="score-badge">$${me.cash}k</span>
       </div>
       <div class="ma-opp-gal">本季已拍：${myGal || '<span class="muted">暂无</span>'}</div>

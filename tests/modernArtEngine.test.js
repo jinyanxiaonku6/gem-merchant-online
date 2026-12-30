@@ -94,10 +94,13 @@ assert.deepStrictEqual(ARTISTS.map((a) => [a.id, a.count]), [
   assert.strictEqual(applyAction(g, g.players[0].id, { type: 'play_card', cardId: 'd1' }).ok, true);
   assert.strictEqual(g.phase, 'double_pick');
   assert.strictEqual(applyAction(g, g.players[0].id, { type: 'pair_double', cardId: 'l5' }).ok, true);
-  // 第5张触发立即结季：两张均不进画廊，玩家0原1张炽金按第1名 +$30k 变现
-  assert.strictEqual(g.season, 2);
+  // 第5张触发进入季末结算展示阶段（season_end），再推进至第2季
+  assert.strictEqual(g.phase, 'season_end', '第1季结季应先进入 season_end 展示本季战绩');
+  assert.ok(g.lastSeasonSummary && g.lastSeasonSummary.season === 1 && g.lastSeasonSummary.artistResults.length === 5);
   assert.strictEqual(g.players[0].cash, 130);
   assert.strictEqual(g.artistValues.lite, 30);
+  assert.strictEqual(applyAction(g, g.players[0].id, { type: 'next_season' }).ok, true);
+  assert.strictEqual(g.season, 2);
   assert.strictEqual(g.currentPlayerIndex, 1, '第2季应由打出第5张者的下家先手');
 }
 
@@ -106,8 +109,10 @@ for (let i = 0; i < 50; i++) {
   const n = [2, 3, 4, 5][i % 4];
   const g = createInitialGame(Array.from({ length: n }, (_, k) => ({ id: `ai${k}`, name: `AI${k}`, isAI: true })));
   let steps = 0;
-  while (g.phase !== 'finished' && steps < 800) {
-    if (g.phase === 'bid_sealed') {
+  while (g.phase !== 'finished' && steps < 900) {
+    if (g.phase === 'season_end') {
+      assert.strictEqual(applyAction(g, 'sys', { type: 'next_season' }).ok, true);
+    } else if (g.phase === 'bid_sealed') {
       for (const p of g.players) {
         if (g.lot && g.lot.sealedBids[p.id] === undefined) {
           const act = chooseModernArtAIAction(g, p);

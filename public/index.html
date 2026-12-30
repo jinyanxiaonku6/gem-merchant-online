@@ -84,7 +84,11 @@
         </div>
 
         <div class="lobby-footer">
-          <button type="button" id="btn-lobby-rules" class="btn-link">查看 9 款游戏速查规则</button>
+          <div class="lobby-footer-links">
+            <button type="button" id="btn-lobby-rules" class="btn-link">查看 9 款游戏速查规则</button>
+            <span class="muted">·</span>
+            <button type="button" data-open-history class="btn-link">我的对局记录</button>
+          </div>
           <span class="conn-dot-wrap"><span id="conn-dot" class="conn-dot"></span><span id="conn-text">连接中…</span></span>
         </div>
       </div>
@@ -100,6 +104,7 @@
           <h2 class="room-code-heading">房间码 <span id="wait-room-code">----</span></h2>
         </div>
         <div class="waiting-actions-top">
+          <button type="button" data-open-history class="btn btn-outline">对局记录</button>
           <button type="button" id="btn-copy-link" class="btn btn-outline">复制邀请链接</button>
           <button type="button" id="btn-copy-code" class="btn btn-outline">复制房间码</button>
         </div>
@@ -367,14 +372,33 @@
     </main>
   </section>
 
-  <!-- 共用战报侧栏 -->
+  <!-- 共用战报侧栏（支持全 9 款游戏按人筛选） -->
   <aside id="log-drawer" class="log-drawer hidden">
     <div class="log-drawer-head">
       <h3>行动战报</h3>
-      <button type="button" id="btn-close-log" class="icon-btn">关闭</button>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button type="button" data-open-history class="icon-btn">历史战绩</button>
+        <button type="button" id="btn-close-log" class="icon-btn">关闭</button>
+      </div>
     </div>
+    <div id="log-filter-bar" class="log-filter-bar"></div>
     <div id="log-list" class="log-list"></div>
   </aside>
+
+  <!-- 全游戏个人对局记录与胜率统计弹窗 -->
+  <div id="history-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="history-modal"></div>
+    <div class="modal-card wide rules-card">
+      <button type="button" class="modal-close" data-close="history-modal">×</button>
+      <div class="rules-modal-head">
+        <div>
+          <h2>我的对局记录</h2>
+          <p class="rules-sub">自动记录你在全部 9 款游戏中的历史完赛战绩与胜率（本机持久化保存）</p>
+        </div>
+      </div>
+      <div id="history-body"></div>
+    </div>
+  </div>
 
   <!-- 宝石商人弹窗 -->
   <div id="card-modal" class="modal hidden" role="dialog" aria-modal="true">

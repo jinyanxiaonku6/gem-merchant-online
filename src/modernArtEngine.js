@@ -117,6 +117,8 @@ function createInitialGame(playersInput) {
     seasonCounts: emptyArtistMap(),
     artistValues: emptyArtistMap(),
     seasonHistory: [],
+    lastSeasonSummary: null,
+    autoNextAt: null,
     lastSale: null, // 最近一笔公开成交记录（含暗标亮价明细/免费收入）
     lot: null,
     players,
@@ -169,11 +171,12 @@ function settleAuctionPayment(game, winnerId, amount, sealedBreakdown = null, no
   }
 }
 
-function endSeasonAndProceed(game) {
+function endSeasonAndProceed(game, triggerText = '') {
   // 按本季摆出张数排名（并列时按 ARTISTS 从左到右顺序优先）
   const ranked = ARTISTS.map((a, idx) => ({
     id: a.id,
     name: a.name,
+    color: a.color,
     count: game.seasonCounts[a.id],
     order: idx,
   })).sort((a, b) => {
@@ -183,7 +186,8 @@ function endSeasonAndProceed(game) {
 
   const bonuses = [30, 20, 10, 0, 0];
   const thisSeasonPrice = {};
-  ranked.forEach((row, rankIdx) => {
+  const artistResults = ranked.map((row, rankIdx) => {
+    const prevVal = game.artistValues[row.id];
     const add = row.count > 0 ? bonuses[rankIdx] : 0;
     if (add > 0) {
       game.artistValues[row.id] += add;
@@ -191,24 +195,59 @@ function endSeasonAndProceed(game) {
     } else {
       thisSeasonPrice[row.id] = 0; // 未进前三本季废纸
     }
+    return {
+      id: row.id,
+      name: row.name,
+      color: row.color,
+      count: row.count,
+      rank: rankIdx + 1,
+      add,
+      prevVal,
+      newVal: game.artistValues[row.id],
+      payoutPerCard: thisSeasonPrice[row.id],
+    };
   });
 
   const payoutNotes = [];
+  const playerPayouts = [];
   for (const p of game.players) {
     let earned = 0;
+    const byArtist = {};
     for (const c of p.gallery) {
-      earned += thisSeasonPrice[c.artistId] || 0;
+      byArtist[c.artistId] = (byArtist[c.artistId] || 0) + 1;
     }
+    const breakdown = ARTISTS
+      .filter((a) => byArtist[a.id] > 0)
+      .map((a) => {
+        const qty = byArtist[a.id];
+        const unit = thisSeasonPrice[a.id] || 0;
+        const sub = qty * unit;
+        earned += sub;
+        return { artistId: a.id, artistName: a.name, color: a.color, qty, unitPrice: unit, subtotal: sub };
+      });
     p.cash += earned;
     p.gallery = [];
     payoutNotes.push(`${p.name}+$${earned}k`);
+    playerPayouts.push({
+      id: p.id,
+      name: p.name,
+      isAI: p.isAI,
+      earned,
+      breakdown,
+    });
   }
 
-  game.seasonHistory.push({
+  const seasonSummary = {
     season: game.season,
-    top3: ranked.slice(0, 3).filter((x) => x.count > 0).map((x, i) => ({ name: x.name, count: x.count, add: bonuses[i], total: game.artistValues[x.id] })),
-  });
-  addLog(game, 'score', `第 ${game.season} 季结算！${ranked.slice(0, 3).filter((x) => x.count > 0).map((x, i) => `${x.name}+${bonuses[i]}`).join(' / ')} ｜ 变现：${payoutNotes.join(' · ')}`);
+    triggerText: triggerText || `第 ${game.season} 季拍卖结束`,
+    top3: artistResults.filter((x) => x.add > 0).map((x) => ({ name: x.name, count: x.count, add: x.add, total: x.newVal })),
+    artistResults,
+    playerPayouts,
+  };
+  game.seasonHistory.push(seasonSummary);
+  game.lastSeasonSummary = seasonSummary;
+
+  addLog(game, 'score', `第 ${game.season} 季结算！${seasonSummary.top3.map((x) => `${x.name}+${x.add}`).join(' / ')} ｜ 变现：${payoutNotes.join(' · ')}`);
 
   game.seasonCounts = emptyArtistMap();
   game.lot = null;
@@ -218,6 +257,13 @@ function endSeasonAndProceed(game) {
     return;
   }
 
+  // 先停留展示本季战绩与画作变现明细，等待倒计时或玩家点击「立即进入下一季」
+  game.phase = 'season_end';
+}
+
+function continueNextSeason(game) {
+  if (game.phase !== 'season_end') return { ok: false, error: '当前并非季末结算阶段' };
+  game.autoNextAt = null;
   game.season += 1;
   const dealN = dealCounts(game.players.length, game.season);
   if (dealN > 0) {
@@ -233,11 +279,14 @@ function endSeasonAndProceed(game) {
   game.sellerIndex = getNextIdx(game, game.sellerIndex);
   game.currentPlayerIndex = game.sellerIndex;
   game.phase = 'play_card';
+  addLog(game, 'round', `第 ${game.season}/${game.totalSeasons} 季开始！${dealN > 0 ? `每人补发 ${dealN} 张画作，` : '第 4 季不补发新牌，'}由 ${game.players[game.currentPlayerIndex].name} 先手出画。`);
   ensurePlayableTurn(game);
+  return { ok: true };
 }
 
 function finalizeGame(game) {
   game.phase = 'finished';
+  game.autoNextAt = null;
   const sorted = game.players
     .map((p) => ({ id: p.id, name: p.name, isAI: p.isAI, cash: p.cash }))
     .sort((a, b) => b.cash - a.cash);
@@ -254,18 +303,17 @@ function finalizeGame(game) {
 
 function ensurePlayableTurn(game) {
   if (game.players.every((p) => p.hand.length === 0)) {
-    endSeasonAndProceed(game);
+    endSeasonAndProceed(game, '全员手牌已出完，提前结季');
     return false;
   }
   for (let s = 0; s < game.players.length; s++) {
     if (game.players[game.currentPlayerIndex].hand.length > 0) {
-      // 同步 sellerIndex 防止跳过空手牌玩家后下回合错位
       game.sellerIndex = game.currentPlayerIndex;
       return true;
     }
     game.currentPlayerIndex = getNextIdx(game, game.currentPlayerIndex);
   }
-  endSeasonAndProceed(game);
+  endSeasonAndProceed(game, '全员手牌已出完，提前结季');
   return false;
 }
 
@@ -349,6 +397,11 @@ function applyAction(game, playerId, action) {
   if (!game || game.phase === 'finished') return { ok: false, error: '游戏已结束' };
   if (!action || typeof action.type !== 'string') return { ok: false, error: '无效指令' };
 
+  if (game.phase === 'season_end') {
+    if (action.type === 'next_season') return continueNextSeason(game);
+    return { ok: false, error: '正在展示本季结算，请点击进入下一季或等待倒计时' };
+  }
+
   // 暗标所有人可同步出价
   if (game.phase === 'bid_sealed') {
     if (action.type !== 'sealed_bid') return { ok: false, error: '请输入你的暗标价格' };
@@ -404,7 +457,7 @@ function applyAction(game, playerId, action) {
     // 本季第 5 张某画家画作 → 该张不拍卖，本季立刻结算！
     if (game.seasonCounts[card.artistId] >= 5) {
       addLog(game, 'final', `${card.artistName} 在第 ${game.season} 季出现第 5 张画作，不予拍卖，本季立刻结算！`);
-      endSeasonAndProceed(game);
+      endSeasonAndProceed(game, `${active.name} 摆出「${card.artistName}」第 5 张画作（不拍卖），触发结季`);
       return { ok: true };
     }
 
@@ -472,7 +525,7 @@ function applyAction(game, playerId, action) {
       );
       if (game.seasonCounts[second.artistId] >= 5) {
         addLog(game, 'final', `${second.artistName} 在第 ${game.season} 季满 5 张，双画均不拍卖，本季立刻结算！`);
-        endSeasonAndProceed(game);
+        endSeasonAndProceed(game, `${active.name} 双重搭售凑满「${second.artistName}」第 5 张（双画均不拍卖），触发结季`);
         return { ok: true };
       }
       beginAuctionForLot(game);
@@ -607,12 +660,14 @@ function sanitizeStateForPlayer(game, viewerId) {
     season: game.season,
     totalSeasons: game.totalSeasons,
     phase: game.phase,
-    currentPlayerId: game.phase !== 'bid_sealed' && game.phase !== 'finished' && active ? active.id : null,
+    autoNextAt: game.autoNextAt || null,
+    currentPlayerId: game.phase !== 'bid_sealed' && game.phase !== 'season_end' && game.phase !== 'finished' && active ? active.id : null,
     artists: ARTISTS.map(({ id, name, count, color }) => ({ id, name, count, color })),
     auctionTypes: AUCTION_TYPES,
     seasonCounts: { ...game.seasonCounts },
     artistValues: { ...game.artistValues },
     seasonHistory: game.seasonHistory,
+    lastSeasonSummary: game.lastSeasonSummary,
     lastSale: game.lastSale,
     sellerId: game.players[game.sellerIndex] ? game.players[game.sellerIndex].id : null,
     lot: game.lot
@@ -655,5 +710,6 @@ module.exports = {
   AUCTION_TYPES,
   createInitialGame,
   applyAction,
+  continueNextSeason,
   sanitizeStateForPlayer,
 };

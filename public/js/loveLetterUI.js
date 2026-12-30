@@ -55,20 +55,21 @@ export function renderLoveLetterScreen({ room, game, youId, selectedCardId, sele
     `;
   }).join('') + `<button type="button" class="ll-track-all-btn" data-ll-info="all">全角色效果表</button>`;
 
-  // 对手区
+  // 左侧全员状态栏（本人放最顶部，与对手同屏对比蜡封数与弃牌堆）
   const myIdx = game.players.findIndex((p) => p.id === youId);
-  const opps = [];
-  for (let i = 1; i < game.players.length; i++) opps.push(game.players[(myIdx + i) % game.players.length]);
+  const ordered = [];
+  for (let i = 0; i < game.players.length; i++) ordered.push(game.players[(myIdx + i) % game.players.length]);
 
-  $('ll-opponents-col').innerHTML = opps.map((p) => {
+  $('ll-opponents-col').innerHTML = ordered.map((p) => {
+    const isSelf = p.id === youId;
     const isAct = game.phase === 'playing' && p.id === game.currentPlayerId;
     const discs = p.discards.map((d) => `<span class="ll-mini-disc v-${d.value}" title="${defs[d.value].name}：${defs[d.value].short}">${d.value}${defs[d.value].name.slice(0, 1)}</span>`).join('');
     const hearts = '♥'.repeat(p.tokens) + '♡'.repeat(Math.max(0, game.targetTokens - p.tokens));
     return `
-      <div class="ll-opp-card ${isAct ? 'active-turn' : ''} ${!p.alive ? 'out' : ''} ${p.protected ? 'shielded' : ''}">
+      <div class="ll-opp-card ${isSelf ? 'is-self' : ''} ${isAct ? 'active-turn' : ''} ${!p.alive ? 'out' : ''} ${p.protected ? 'shielded' : ''}">
         <div class="opp-top">
           <div class="opp-name-wrap">
-            <span class="opp-name">${esc(p.name)}</span>
+            <span class="opp-name">${esc(p.name)}${isSelf ? '（我）' : ''}</span>
             ${p.isAI ? '<span class="badge ai">AI</span>' : ''}
             ${isAct ? '<span class="badge active-pill">出牌中</span>' : ''}
             ${p.protected ? '<span class="badge ll-shield">免疫</span>' : ''}

@@ -90,6 +90,9 @@ function broadcastRoom(room) {
   for (const member of room.members) {
     if (member.isAI || !member.socketId) continue;
     const gameView = room.game ? engine.sanitizeStateForPlayer(room.game, member.id) : null;
+    if (gameView && !gameView.startedAt && room.game.startedAt) {
+      gameView.startedAt = room.game.startedAt;
+    }
     io.to(member.socketId).emit('room:update', { room: lobby, youId: member.id, game: gameView });
   }
 }
@@ -98,6 +101,7 @@ const AUTO_NEXT_DELAYS = {
   'for-sale': 8000,
   'love-letter': 10000,
   'skull': 9000,
+  'modern-art': 11000,
   'abraca': 12000,
 };
 
@@ -107,6 +111,7 @@ function syncAutoNextTimestamp(room) {
   const ph = room.game.phase;
   const isWaitingNext =
     (gt === 'for-sale' && ph === 'reveal') ||
+    (gt === 'modern-art' && ph === 'season_end') ||
     ((gt === 'love-letter' || gt === 'skull' || gt === 'abraca') && ph === 'round_end');
   if (isWaitingNext) {
     if (!room.game.autoNextAt) {
@@ -190,6 +195,20 @@ function scheduleNext(room) {
       room.revealTimer = null;
       if (!room.game || room.game.phase !== 'round_end') return;
       abracaEngine.applyAction(room.game, 'system', { type: 'next_round' });
+      syncAutoNextTimestamp(room);
+      room.updatedAt = Date.now();
+      broadcastRoom(room);
+      scheduleNext(room);
+    }, remainMs);
+    return;
+  }
+
+  if (gt === 'modern-art' && room.game.phase === 'season_end') {
+    room.revealTimer = setTimeout(() => {
+      room.revealTimer = null;
+      if (!room.game || room.game.phase !== 'season_end') return;
+      modernArtEngine.continueNextSeason(room.game);
+      if (room.game.phase === 'finished') room.status = 'finished';
       syncAutoNextTimestamp(room);
       room.updatedAt = Date.now();
       broadcastRoom(room);

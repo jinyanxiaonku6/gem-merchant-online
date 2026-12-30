@@ -54,13 +54,14 @@ export function renderForSaleScreen({ room, game, youId, customBid, onCustomBidC
     turnEl.textContent = '本轮揭晓！即将进入下一轮…';
   }
 
-  // 左侧对手竖栏
+  // 左侧全员状态竖栏（本人放最顶部，与对手同屏对比现金、叫价与房产数）
   const myIdx = game.players.findIndex((p) => p.id === youId);
-  const opponents = [];
-  for (let i = 1; i < game.players.length; i++) {
-    opponents.push(game.players[(myIdx + i) % game.players.length]);
+  const ordered = [];
+  for (let i = 0; i < game.players.length; i++) {
+    ordered.push(game.players[(myIdx + i) % game.players.length]);
   }
-  $('fs-opponents-col').innerHTML = opponents.map((p) => {
+  $('fs-opponents-col').innerHTML = ordered.map((p) => {
+    const isSelf = p.id === youId;
     const isAct = game.phase === 'bidding' && p.id === game.currentPlayerId;
     const roomMember = room.members.find((m) => m.id === p.id);
     const offTag = roomMember && !roomMember.isAI && !roomMember.connected ? '<span class="badge off">离线</span>' : '';
@@ -85,10 +86,10 @@ export function renderForSaleScreen({ room, game, youId, customBid, onCustomBidC
     }
 
     return `
-      <div class="fs-opp-card ${isAct ? 'active-turn' : ''} ${p.passedThisRound && game.phase === 'bidding' ? 'passed' : ''}">
+      <div class="fs-opp-card ${isSelf ? 'is-self' : ''} ${isAct ? 'active-turn' : ''} ${p.passedThisRound && game.phase === 'bidding' ? 'passed' : ''}">
         <div class="opp-top">
           <div class="opp-name-wrap">
-            <span class="opp-name">${esc(p.name)}</span>
+            <span class="opp-name">${esc(p.name)}${isSelf ? '（我）' : ''}</span>
             ${p.isAI ? '<span class="badge ai">AI</span>' : ''}
             ${offTag}
           </div>

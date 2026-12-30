@@ -6,10 +6,11 @@ import { renderLoveLetterScreen } from './loveLetterUI.js';
 import { renderSkullScreen } from './skullUI.js';
 import { renderAzulScreen } from './azulUI.js';
 import { renderTake6Screen } from './take6UI.js';
-import { renderModernArtScreen } from './modernArtUI.js';
+import { renderModernArtScreen, renderModernArtSeasonSummaryHtml } from './modernArtUI.js';
 import { renderAbracaScreen, renderAbracaRoundSummaryHtml } from './abracaUI.js';
 import { renderSurviveScreen } from './surviveUI.js';
-import { renderLogDrawer } from './logUI.js';
+import { renderLogDrawer, setLogDrawerContext, setLogDrawerFilter } from './logUI.js';
+import { recordMatchIfFinished, renderHistoryModalHtml, clearHistory } from './history.js';
 import { RULES_DATA } from './rulesData.js';
 import { sound } from './sound.js';
 
@@ -58,9 +59,10 @@ const state = {
   // 逃离绝命岛
   svSelection: null, // { kind: 'explorer'|'boat'|'creature', id }
   svSetupValue: 6,
-  // 规则弹窗
+  // 规则弹窗 & 对局记录筛选
   ruleGame: 'gem-merchant',
   ruleMode: 'brief', // 'brief' | 'detailed'
+  histFilter: 'all',
   // 音效去重 & 受击状态追踪
   lastLogId: 0,
   lastTurnKey: '',
@@ -361,14 +363,16 @@ function renderGemGame() {
   turnEl.classList.toggle('mine', myTurn);
   turnEl.textContent = game.phase === 'finished' ? '对局已结束' : myTurn ? (game.phase === 'return_tokens' ? `请退回 ${game.pendingReturnCount} 枚多余筹码` : game.phase === 'choose_noble' ? '请选择 1 位来访贵族' : '轮到你行动了（4 选 1）') : `轮到 ${activePlayer ? activePlayer.name : ''} 行动`;
 
+  // 左侧全员状态栏（本人放最顶部，与对手同屏对比分数、折扣与筹码）
   const myIdx = game.players.findIndex((p) => p.id === state.youId);
-  const opps = [];
-  for (let i = 1; i < game.players.length; i++) opps.push(game.players[(myIdx + i) % game.players.length]);
-  $('opponents-row').innerHTML = opps.map((p) => {
+  const ordered = [];
+  for (let i = 0; i < game.players.length; i++) ordered.push(game.players[(myIdx + i) % game.players.length]);
+  $('opponents-row').innerHTML = ordered.map((p) => {
+    const isSelf = p.id === state.youId;
     const isAct = p.id === game.currentPlayerId && game.phase !== 'finished';
     const resHtml = GEM_COLORS.map((c) => `<span class="mini-resource">${gemSvg(c, 12)}<span class="disc">${p.bonuses[c]}</span>/<span class="tok">${p.tokens[c]}</span></span>`).join('') + (p.tokens.gold > 0 ? `<span class="mini-resource">${gemSvg('gold', 12)}<span class="tok">${p.tokens.gold}</span></span>` : '');
-    const reservedPills = p.reserved.map((r) => r.hidden ? `<span class="res-dot lv${r.level} blind">?·${r.level}</span>` : `<span class="res-dot lv${r.level}" data-inspect-opp="${esc(p.id)}" data-card-id="${esc(r.id)}">${r.level}级</span>`).join('');
-    return `<div class="opp-card ${isAct ? 'active-turn' : ''}"><div class="opp-top"><div class="opp-name-wrap"><span class="opp-name">${esc(p.name)}</span>${p.isAI ? '<span class="badge ai">AI</span>' : ''}${isAct ? '<span class="badge active-pill">行动中</span>' : ''}</div><span class="score-badge">${crownSvg(12)}${p.score}</span></div><div class="opp-stats">${resHtml}</div><div class="opp-foot"><span>筹 ${p.tokenCount}/10 · 牌 ${p.cardsCount} · 贵 ${p.nobles.length}</span><div class="opp-reserved-pills">${reservedPills || '<span>无留牌</span>'}</div></div></div>`;
+    const reservedPills = p.reserved.map((r) => r.hidden ? `<span class="res-dot lv${r.level} blind">?·${r.level}</span>` : `<span class="res-dot lv${r.level}" ${isSelf ? `data-reserved-card="${esc(r.id)}"` : `data-inspect-opp="${esc(p.id)}" data-card-id="${esc(r.id)}"`}>${r.level}级</span>`).join('');
+    return `<div class="opp-card ${isSelf ? 'is-self' : ''} ${isAct ? 'active-turn' : ''}"><div class="opp-top"><div class="opp-name-wrap"><span class="opp-name">${esc(p.name)}${isSelf ? '（我）' : ''}</span>${p.isAI ? '<span class="badge ai">AI</span>' : ''}${isAct ? '<span class="badge active-pill">行动中</span>' : ''}</div><span class="score-badge">${crownSvg(12)}${p.score}</span></div><div class="opp-stats">${resHtml}</div><div class="opp-foot"><span>筹 ${p.tokenCount}/10 · 牌 ${p.cardsCount} · 贵 ${p.nobles.length}</span><div class="opp-reserved-pills">${reservedPills || '<span>无留牌</span>'}</div></div></div>`;
   }).join('');
 
   $('nobles-list').innerHTML = game.nobles.length > 0 ? game.nobles.map((n) => renderNobleHtml(n, me, false)).join('') : '<span class="muted">贵族已全部被迎回</span>';
@@ -489,8 +493,8 @@ function openResultModal() {
 
   const isHost = state.room && state.room.hostId === state.youId;
   $('result-actions').innerHTML = isHost
-    ? `<button type="button" class="btn btn-outline" id="btn-back-lobby">返回房间换游戏</button><button type="button" class="btn btn-gold" id="btn-rematch">再来一局</button>`
-    : '<span class="muted">等待房主发起再来一局…</span>';
+    ? `<button type="button" class="btn btn-outline" data-open-history>查看对局记录</button><button type="button" class="btn btn-outline" id="btn-back-lobby">返回房间换游戏</button><button type="button" class="btn btn-gold" id="btn-rematch">再来一局</button>`
+    : '<button type="button" class="btn btn-outline" data-open-history>查看对局记录</button><span class="muted">等待房主发起再来一局…</span>';
 
   const rematchBtn = $('btn-rematch');
   if (rematchBtn) rematchBtn.addEventListener('click', () => state.socket.emit('game:rematch', {}, (res) => { if (!res.ok) showToast(res.error, 'error'); }));
@@ -652,6 +656,9 @@ function handleRoomUpdate(payload) {
   }
 
   const gt = state.room.gameType || 'gem-merchant';
+  if (state.game && Array.isArray(state.game.players)) {
+    setLogDrawerContext(state.game.players, state.youId);
+  }
   // 出包魔法师：猫头鹰刚偷看到新秘密石时立刻弹清晰私密提示！
   if (gt === 'abraca' && state.game) {
     if (state.game.round !== state.abLastRoundNum) {
@@ -669,7 +676,30 @@ function handleRoomUpdate(payload) {
   showScreen(gt);
   renderActiveGame();
   handleSoundEffects();
-  if (state.game.phase === 'finished') openResultModal(); else closeModal('result-modal');
+  if (state.game.phase === 'finished') {
+    recordMatchIfFinished({ room: state.room, game: state.game, youId: state.youId, gameNames: GAME_NAMES });
+    openResultModal();
+  } else closeModal('result-modal');
+}
+
+function renderHistoryModal() {
+  $('history-body').innerHTML = renderHistoryModalHtml(state.histFilter, GAME_NAMES);
+}
+
+function openModernArtReplayModal(idx = -1) {
+  const game = state.game;
+  if (!game || !game.seasonHistory || game.seasonHistory.length === 0) return;
+  const targetIdx = idx >= 0 && idx < game.seasonHistory.length ? idx : game.seasonHistory.length - 1;
+  const tabsHtml = game.seasonHistory.length > 1
+    ? `<div class="ab-replay-tabs">${game.seasonHistory.map((s, i) => `<button type="button" class="chip-btn small ${i === targetIdx ? 'active' : ''}" data-ma-replay-idx="${i}">第 ${s.season} 季</button>`).join('')}</div>`
+    : '';
+  const bodyHtml = renderModernArtSeasonSummaryHtml(game.seasonHistory[targetIdx], state.youId, { showCountdown: false });
+  $('card-modal-body').innerHTML = `
+    ${tabsHtml}
+    ${bodyHtml}
+    <div class="modal-actions center" style="margin-top:10px;"><button type="button" class="btn btn-gold" data-close="card-modal">返回拍卖</button></div>
+  `;
+  openModal('card-modal');
 }
 
 function openAbracaReplayModal(idx = -1) {
@@ -773,6 +803,14 @@ function bindEvents() {
   document.body.addEventListener('click', (e) => {
     if (e.target.dataset && e.target.dataset.close) closeModal(e.target.dataset.close);
     if (e.target.closest('[data-open-log]')) $('log-drawer').classList.toggle('hidden');
+    if (e.target.closest('[data-open-history]')) { renderHistoryModal(); openModal('history-modal'); }
+    const histFilter = e.target.closest('[data-hist-filter]');
+    if (histFilter) { state.histFilter = histFilter.dataset.histFilter; renderHistoryModal(); }
+    if (e.target.closest('#btn-clear-history')) {
+      if (confirm('确认清空本机保存的全部对局记录？')) { clearHistory(); renderHistoryModal(); showToast('已清空对局记录', 'info'); }
+    }
+    const drawerFilter = e.target.closest('[data-drawer-filter]');
+    if (drawerFilter) setLogDrawerFilter(drawerFilter.dataset.drawerFilter);
     const ruleBtn = e.target.closest('[data-open-rules]');
     if (ruleBtn) { switchRuleTab(ruleBtn.dataset.openRules); openModal('rules-modal'); }
     const ruleTab = e.target.closest('[data-rule-tab]');
@@ -825,7 +863,14 @@ function bindEvents() {
     $(id).addEventListener('mouseleave', () => updateHoverAssetLink(null));
   });
   $('my-dashboard').addEventListener('click', (e) => { const c = e.target.closest('[data-reserved-card]'); if (c) { const card = getMe().reserved.find((x) => x.id === c.dataset.reservedCard); if (card) openCardModal(card, 'reserved'); } });
-  $('opponents-row').addEventListener('click', (e) => { const el = e.target.closest('[data-inspect-opp]'); if (!el) return; const opp = state.game.players.find((p) => p.id === el.dataset.inspectOpp); const card = opp && opp.reserved.find((r) => r.id === el.dataset.cardId && !r.hidden); if (card) openCardModal(card, 'inspect', opp.name); });
+  $('opponents-row').addEventListener('click', (e) => {
+    const myRes = e.target.closest('[data-reserved-card]');
+    if (myRes) { const card = getMe().reserved.find((x) => x.id === myRes.dataset.reservedCard); if (card) openCardModal(card, 'reserved'); return; }
+    const el = e.target.closest('[data-inspect-opp]'); if (!el) return;
+    const opp = state.game.players.find((p) => p.id === el.dataset.inspectOpp);
+    const card = opp && opp.reserved.find((r) => r.id === el.dataset.cardId && !r.hidden);
+    if (card) openCardModal(card, 'inspect', opp.name);
+  });
   $('return-grid').addEventListener('click', (e) => { const inc = e.target.dataset && e.target.dataset.retInc; const dec = e.target.dataset && e.target.dataset.retDec; if (inc) { state.returnSelection[inc]++; renderReturnModalBody(); } else if (dec) { state.returnSelection[dec]--; renderReturnModalBody(); } });
   $('btn-return-reset').addEventListener('click', () => { state.returnSelection = { white: 0, blue: 0, green: 0, red: 0, black: 0, gold: 0 }; renderReturnModalBody(); });
   $('btn-return-confirm').addEventListener('click', () => sendAction({ type: 'return_tokens', tokens: { ...state.returnSelection } }, () => { state.returnSelection = { white: 0, blue: 0, green: 0, red: 0, black: 0, gold: 0 }; closeModal('return-modal'); }));
@@ -963,6 +1008,8 @@ function bindEvents() {
       state.maBid = Math.min(me.cash, Math.max(minVal, state.maBid + Number(step.dataset.maStep)));
       return renderActiveGame();
     }
+    if (e.target.closest('#ma-btn-next-season')) return sendAction({ type: 'next_season' });
+    if (e.target.closest('#ma-btn-replay-season')) return openModernArtReplayModal(-1);
     if (e.target.closest('#ma-btn-set-fixed')) return sendAction({ type: 'set_fixed', price: state.maBid });
     if (e.target.closest('#ma-btn-buy-fixed')) return sendAction({ type: 'buy_fixed' });
     if (e.target.closest('#ma-btn-sealed')) return sendAction({ type: 'sealed_bid', amount: state.maBid });
@@ -992,6 +1039,8 @@ function bindEvents() {
   $('card-modal').addEventListener('click', (e) => {
     const rBtn = e.target.closest('[data-ab-replay-idx]');
     if (rBtn) openAbracaReplayModal(Number(rBtn.dataset.abReplayIdx));
+    const maBtn = e.target.closest('[data-ma-replay-idx]');
+    if (maBtn) openModernArtReplayModal(Number(maBtn.dataset.maReplayIdx));
   });
 
   // 逃离绝命岛

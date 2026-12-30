@@ -186,12 +186,13 @@ export function renderAzulScreen({ room, game, youId, pick }) {
     </button>
   `;
 
-  // 对手迷你墙预览
+  // 底部全员迷你墙同屏对比（包含本人在最左侧，一眼对比全员分数、花砖墙与图案行）
   const myIdx = game.players.findIndex((p) => p.id === youId);
-  const opps = [];
-  for (let i = 1; i < game.players.length; i++) opps.push(game.players[(myIdx + i) % game.players.length]);
+  const ordered = [];
+  for (let i = 0; i < game.players.length; i++) ordered.push(game.players[(myIdx + i) % game.players.length]);
 
-  $('az-opponents-row').innerHTML = opps.map((p) => {
+  $('az-opponents-row').innerHTML = ordered.map((p) => {
+    const isSelf = p.id === youId;
     const isAct = p.id === game.currentPlayerId && game.phase === 'drafting';
     const miniWall = p.wall.map((row, r) => row.map((on, c) => `<i class="az-mw-dot ${on ? `on c-${game.wallPattern[r][c]}` : ''}"></i>`).join('')).join('');
     const activeLines = p.lines
@@ -199,10 +200,10 @@ export function renderAzulScreen({ room, game, youId, pick }) {
       .map((l) => `<span class="az-opp-lpill c-${l.color}">行${l.row + 1}:${TILE_NAMES[l.color][0]}×${l.count}/${l.capacity}</span>`)
       .join('');
     return `
-      <div class="az-opp-card ${isAct ? 'active-turn' : ''}">
+      <div class="az-opp-card ${isSelf ? 'is-self' : ''} ${isAct ? 'active-turn' : ''}">
         <div class="opp-top">
           <div class="opp-name-wrap">
-            <span class="opp-name">${esc(p.name)}</span>
+            <span class="opp-name">${esc(p.name)}${isSelf ? '（我）' : ''}</span>
             ${p.isAI ? '<span class="badge ai">AI</span>' : ''}
             ${isAct ? '<span class="badge active-pill">挑砖中</span>' : ''}
           </div>

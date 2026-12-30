@@ -277,7 +277,8 @@ export function renderSurviveScreen({ room, game, youId, selection }) {
         }).join('');
       overlayLayer.push(`
         <g pointer-events="none">
-          <text x="${cell.x.toFixed(1)}" y="${(cell.y - 4).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="900" fill="#ecfdf5">${cell.safeShort}安全岛</text>
+          <text x="${cell.x.toFixed(1)}" y="${(cell.y - 7).toFixed(1)}" text-anchor="middle" font-size="8.6" font-weight="900" fill="#fef08a">${cell.safeShort}</text>
+          <text x="${cell.x.toFixed(1)}" y="${(cell.y + 3).toFixed(1)}" text-anchor="middle" font-size="8.2" font-weight="800" fill="#ecfdf5">安全岛</text>
           ${dots}
         </g>
       `);

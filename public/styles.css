@@ -110,10 +110,11 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
 .toast.success { border-color: rgba(52, 211, 153, 0.85); color: #d1fae5; }
 
 .banner {
-  position: fixed; top: 50px; left: 50%; transform: translateX(-50%); z-index: 180;
+  position: fixed; top: 48px; left: 50%; transform: translateX(-50%); z-index: 180;
   background: linear-gradient(135deg, rgba(180, 128, 30, 0.96), rgba(92, 62, 12, 0.96));
-  border: 1px solid #fde68a; color: #fffbeb; padding: 8px 20px; border-radius: 999px;
-  font-size: 13px; font-weight: 700; box-shadow: var(--shadow-lg); pointer-events: none;
+  border: 1px solid #fde68a; color: #fffbeb; padding: 7px 14px; border-radius: 14px;
+  max-width: min(520px, calc(100vw - 24px)); text-align: center; line-height: 1.35;
+  font-size: 12.5px; font-weight: 700; box-shadow: var(--shadow-lg); pointer-events: none;
 }
 @keyframes fadeSlideDown {
   from { opacity: 0; transform: translate(-50%, -8px); }
@@ -208,7 +209,7 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
 .seat-name-row { display: flex; align-items: center; gap: 7px; }
 .seat-name { font-size: 15px; font-weight: 700; }
 .badge {
-  font-size: 10.5px; padding: 1px 6px; border-radius: 999px;
+  font-size: 10.5px; padding: 1px 6px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
   background: rgba(229, 190, 103, 0.18); color: var(--gold-bright); border: 1px solid rgba(229, 190, 103, 0.35);
 }
 .badge.ai { background: rgba(59, 130, 246, 0.2); color: #bfdbfe; border-color: rgba(96, 165, 250, 0.4); }
@@ -2088,6 +2089,7 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 }
 .sv-board-area {
   min-height: 0;
+  overflow: hidden;
   background: rgba(3, 18, 30, 0.72);
   border: 1.5px solid rgba(56, 189, 248, 0.28);
   border-radius: 15px;
@@ -2108,7 +2110,7 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 .sv-board-svg {
   width: 100%;
   height: 100%;
-  max-height: 100%;
+  max-height: calc(100vh - 106px);
   max-width: 100%;
   display: block;
   user-select: none;
@@ -2314,6 +2316,7 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
   .sv-board-svg {
     width: 100%;
     height: auto;
+    max-height: none;
     aspect-ratio: 592 / 424;
   }
   .sv-side-panel {

@@ -139,9 +139,9 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
 
 .lobby-card {
   background: var(--panel); border: 1px solid var(--border); border-radius: 20px;
-  padding: 18px 22px; box-shadow: var(--shadow-lg); backdrop-filter: blur(10px);
+  padding: 13px 20px; box-shadow: var(--shadow-lg); backdrop-filter: blur(10px);
 }
-.field-group { margin-bottom: 12px; }
+.field-group { margin-bottom: 9px; }
 .field-group label { display: block; font-size: 13px; color: var(--gold-bright); margin-bottom: 6px; font-weight: 600; }
 
 .lobby-grid { display: grid; grid-template-columns: 1.25fr auto 0.9fr; gap: 18px; align-items: stretch; }
@@ -236,7 +236,7 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
 
 .topbar.compact {
   flex: 0 0 42px;
-  background: rgba(6, 18, 14, 0.95);
+  background: #071611;
   border-bottom: 1px solid var(--border);
   padding: 0 12px;
   display: flex;

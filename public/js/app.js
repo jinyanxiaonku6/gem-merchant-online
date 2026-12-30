@@ -883,6 +883,7 @@ function bindEvents() {
     if (e.target.closest('#sv-btn-cancel-hand')) { state.svSelection = null; return sendAction({ type: 'cancel_hand_monster' }); }
     if (e.target.closest('#sv-btn-skip-cr')) { state.svSelection = null; return sendAction({ type: 'skip_creature' }); }
     if (e.target.closest('#sv-btn-auto-one')) { sound.chip(); return sendAction({ type: 'auto_place_one' }); }
+    if (e.target.closest('#sv-btn-auto-rest')) { sound.reserve(); return sendAction({ type: 'auto_setup_rest' }); }
 
     const pickValBtn = e.target.closest('[data-sv-pick-val]');
     if (pickValBtn && !pickValBtn.disabled) {

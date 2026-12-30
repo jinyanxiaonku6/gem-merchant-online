@@ -162,23 +162,7 @@ export function renderLoveLetterScreen({ room, game, youId, selectedCardId, sele
       ? `<div class="ll-secret-banner"><strong>私密情报 · ${esc(game.privateNotice.title)}：</strong>${esc(game.privateNotice.text)}</div>`
       : '';
 
-    // 常驻 1–8 角色效果速查表（无需 hover，手机/电脑一眼看全每张牌的作用）
-    const cheatRows = [1, 2, 3, 4, 5, 6, 7, 8].map((v) => {
-      const left = game.remainingCounts[v] ?? 0;
-      return `
-        <div class="ll-cheat-item ${left === 0 ? 'zero' : ''}">
-          <span class="ll-cheat-num">${v}</span>
-          <span class="ll-cheat-body">
-            <b>${defs[v].name}</b>
-            <small>${defs[v].short}</small>
-          </span>
-          <span class="ll-cheat-cnt">剩${left}/${defs[v].count}</span>
-        </div>
-      `;
-    }).join('');
-    const cheatHtml = `<div class="ll-cheat-grid">${cheatRows}</div>`;
-
-    stage.innerHTML = `${faceUpHtml}${noticeHtml}${actionPanel}${cheatHtml}`;
+    stage.innerHTML = `${faceUpHtml}${noticeHtml}${actionPanel}`;
   }
 
   // 底部我的控制台

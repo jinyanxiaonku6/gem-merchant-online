@@ -46,6 +46,7 @@ function createInitialGame(playersInput) {
     color: PLAYER_COLORS[seat % PLAYER_COLORS.length],
     unplacedValues: EXPLORER_VALUES.slice(), // [6,5,4,3,3,2,2,1,1,1] 官方逐一布放池
     unplacedBoats: 2,                         // 官方每人 2 艘初始船
+    autoSetup: false,                         // 可选一键托管完成己方剩余布放
     handTiles: [],                            // 暗藏手中的红色行动/防御板块
   }));
 
@@ -581,6 +582,10 @@ function applyAction(game, playerId, action) {
 
   // 0a. 开局布放探险者（官方轮流选分值放空地）
   if (game.phase === 'setup_explorers') {
+    if (action.type === 'auto_setup_rest') {
+      active.autoSetup = true;
+      action = { type: 'auto_place_one' };
+    }
     if (action.type === 'auto_place_one') {
       const legalLand = getSetupLandHexIds(game);
       if (!legalLand.length || !active.unplacedValues.length) return { ok: false, error: '没有可放置的探险者或空地' };
@@ -624,6 +629,10 @@ function applyAction(game, playerId, action) {
 
   // 0b. 开局布放初始船只（每人 2 艘，放紧邻陆地的空海域）
   if (game.phase === 'setup_boats') {
+    if (action.type === 'auto_setup_rest') {
+      active.autoSetup = true;
+      action = { type: 'auto_place_one' };
+    }
     if (action.type === 'auto_place_one') {
       const legalSea = getSetupBoatHexIds(game);
       if (!legalSea.length || active.unplacedBoats <= 0) return { ok: false, error: '无可放船位置' };

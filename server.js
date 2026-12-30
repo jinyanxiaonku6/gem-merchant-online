@@ -241,17 +241,19 @@ function scheduleNext(room) {
     return;
   }
 
-  // 串行回合 AI
+  // 串行回合 AI（以及逃离绝命岛选择了「一键自动放完剩余」的玩家在布放阶段自动代放）
   const current = room.game.players[room.game.currentPlayerIndex];
-  if (!current || !current.isAI) return;
-
   const isSurviveSetup = gt === 'survive' && (room.game.phase === 'setup_explorers' || room.game.phase === 'setup_boats');
-  const delay = isSurviveSetup ? 180 : gt === 'survive' ? 680 : gt === 'skull' ? 950 : gt === 'love-letter' ? 1050 : gt === 'azul' ? 850 : 880;
+  const shouldAutoAct = Boolean(current && (current.isAI || (isSurviveSetup && current.autoSetup)));
+  if (!shouldAutoAct) return;
+
+  const delay = isSurviveSetup ? 140 : gt === 'survive' ? 680 : gt === 'skull' ? 950 : gt === 'love-letter' ? 1050 : gt === 'azul' ? 850 : 880;
   room.aiTimer = setTimeout(() => {
     room.aiTimer = null;
     if (!room.game || room.game.phase === 'finished') return;
     const active = room.game.players[room.game.currentPlayerIndex];
-    if (!active || !active.isAI) return;
+    const inSetup = gt === 'survive' && (room.game.phase === 'setup_explorers' || room.game.phase === 'setup_boats');
+    if (!active || (!active.isAI && !(inSetup && active.autoSetup))) return;
     const action = ai(room.game, active);
     if (action) runAndBroadcast(room, active.id, action);
   }, delay);

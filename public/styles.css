@@ -110,11 +110,11 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
 .toast.success { border-color: rgba(52, 211, 153, 0.85); color: #d1fae5; }
 
 .banner {
-  position: fixed; top: 48px; left: 50%; transform: translateX(-50%); z-index: 180;
+  position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 180;
   background: linear-gradient(135deg, rgba(180, 128, 30, 0.96), rgba(92, 62, 12, 0.96));
-  border: 1px solid #fde68a; color: #fffbeb; padding: 7px 14px; border-radius: 14px;
-  max-width: min(520px, calc(100vw - 24px)); text-align: center; line-height: 1.35;
-  font-size: 12.5px; font-weight: 700; box-shadow: var(--shadow-lg); pointer-events: none;
+  border: 1px solid #fde68a; color: #fffbeb; padding: 5px 13px; border-radius: 12px;
+  max-width: min(500px, calc(100vw - 24px)); text-align: center; line-height: 1.3;
+  font-size: 12px; font-weight: 700; box-shadow: var(--shadow-lg); pointer-events: none;
 }
 @keyframes fadeSlideDown {
   from { opacity: 0; transform: translate(-50%, -8px); }
@@ -197,17 +197,18 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
 }
 .waiting-actions-top { display: flex; gap: 8px; flex-wrap: wrap; }
 .wait-game-switch {
-  display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted);
-  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 9px 14px;
+  display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--text-muted);
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px;
 }
+.wait-game-switch .chip-btn.small { padding: 3px 8px; font-size: 11.5px; }
 .seats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .seat-card {
   background: var(--panel); border: 1px solid var(--border); border-radius: 13px;
   padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 70px;
 }
 .seat-card.empty { border-style: dashed; background: rgba(255,255,255,0.02); color: var(--text-muted); justify-content: center; font-size: 13px; }
-.seat-name-row { display: flex; align-items: center; gap: 7px; }
-.seat-name { font-size: 15px; font-weight: 700; }
+.seat-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+.seat-name { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .badge {
   font-size: 10.5px; padding: 1px 6px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
   background: rgba(229, 190, 103, 0.18); color: var(--gold-bright); border: 1px solid rgba(229, 190, 103, 0.35);
@@ -1190,9 +1191,10 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
   flex: 0 0 auto; margin: 0 12px 10px;
   background: rgba(34, 12, 20, 0.92); border: 1.5px solid rgba(251, 207, 232, 0.3);
   border-radius: 15px; padding: 10px 14px;
-  display: grid; grid-template-columns: 280px 1fr; gap: 14px; align-items: center;
+  display: grid; grid-template-columns: minmax(250px, 310px) 1fr; gap: 14px; align-items: center;
 }
-.ll-my-meta { display: flex; flex-direction: column; gap: 7px; }
+.ll-my-meta { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ll-my-meta .my-head { flex-wrap: wrap; row-gap: 4px; }
 .ll-my-hand { display: flex; gap: 12px; justify-content: flex-start; flex-wrap: wrap; }
 .ll-card {
   width: min(240px, 100%);
@@ -1868,7 +1870,7 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 .ab-stage {
   flex: 1 1 0; min-height: 0; background: rgba(12, 9, 28, 0.78);
   border: 1px solid rgba(167,139,250,0.3); border-radius: 15px; padding: 10px 12px;
-  display: flex; flex-direction: column; justify-content: space-between; gap: 8px; overflow-y: auto;
+  display: flex; flex-direction: column; justify-content: center; gap: 10px; overflow-y: auto;
 }
 .ab-spell-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
 .ab-spell-btn {
@@ -2376,9 +2378,8 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 
 /* 逃离绝命岛：布放分值池 + 2步条 + 防御秘宝 + 右下近期动态 */
 .sv-stepper.two { grid-template-columns: repeat(2, 1fr); }
-.sv-val-pool { display: flex; flex-wrap: wrap; gap: 5px; }
+.sv-val-pool { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .sv-val-chip {
-  flex: 1 0 30%;
   background: rgba(255, 255, 255, 0.06);
   border: 1.5px solid rgba(229, 190, 103, 0.38);
   border-radius: 8px;
@@ -2515,5 +2516,21 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 .log-card-text { font-size: 12.5px; line-height: 1.45; color: #f1f5f9; }
 
 @media (max-width: 1023px) {
-  .sv-recent-panel { flex: none; min-height: auto; max-height: 220px; }
+  .sv-recent-panel { flex: none; height: auto; min-height: auto; max-height: none; overflow: visible; }
+  .sv-recent-list { flex: none; height: auto; max-height: 210px; overflow-y: auto; }
 }
+
+/* 花砖物语：空工坊字样 & 对手图案行预览；牛头王 6+ 人单行紧凑条 */
+.az-empty-lbl { font-size: 11px; color: #475569; font-weight: 700; }
+.az-opp-lines { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.az-opp-lpill {
+  font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 5px;
+  background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.25); color: #f8fafc;
+}
+.az-opp-lpill.c-blue   { border-color: #60a5fa; color: #bfdbfe; }
+.az-opp-lpill.c-yellow { border-color: #fbbf24; color: #fef08a; }
+.az-opp-lpill.c-red    { border-color: #f87171; color: #fecaca; }
+.az-opp-lpill.c-black  { border-color: #94a3b8; color: #e2e8f0; }
+.az-opp-lpill.c-teal   { border-color: #2dd4bf; color: #ccfbf1; }
+.t6-player-pill { padding: 3px 8px; font-size: 11.5px; }
+.ma-seat-pill { min-width: 0; }

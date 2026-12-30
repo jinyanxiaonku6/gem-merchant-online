@@ -84,9 +84,9 @@ export function renderAzulScreen({ room, game, youId, pick }) {
     turnEl.textContent = `轮到 ${active ? active.name : ''} 挑砖`;
   }
 
-  // 工坊 + 中央池
+  // 工坊 + 中央池（空工坊保留清晰编号角标，方便对照战报）
   const factoriesHtml = game.factories.map((f, fIdx) => {
-    if (f.length === 0) return `<div class="az-factory empty"><span>${fIdx + 1}</span></div>`;
+    if (f.length === 0) return `<div class="az-factory empty"><span class="az-fnum">${fIdx + 1}</span><span class="az-empty-lbl">空</span></div>`;
     const tiles = f.map((color) => {
       const sel = pick && pick.source === 'factory' && pick.factoryIndex === fIdx && pick.color === color;
       return `<button type="button" class="az-tile-btn ${sel ? 'selected' : ''}" data-az-pick="factory" data-az-fidx="${fIdx}" data-az-color="${color}" ${isMyTurn ? '' : 'disabled'} title="拿走此工坊所有${TILE_NAMES[color]}砖">${tileSvg(color, 26)}</button>`;
@@ -194,6 +194,10 @@ export function renderAzulScreen({ room, game, youId, pick }) {
   $('az-opponents-row').innerHTML = opps.map((p) => {
     const isAct = p.id === game.currentPlayerId && game.phase === 'drafting';
     const miniWall = p.wall.map((row, r) => row.map((on, c) => `<i class="az-mw-dot ${on ? `on c-${game.wallPattern[r][c]}` : ''}"></i>`).join('')).join('');
+    const activeLines = p.lines
+      .filter((l) => l.count > 0 && l.color)
+      .map((l) => `<span class="az-opp-lpill c-${l.color}">行${l.row + 1}:${TILE_NAMES[l.color][0]}×${l.count}/${l.capacity}</span>`)
+      .join('');
     return `
       <div class="az-opp-card ${isAct ? 'active-turn' : ''}">
         <div class="opp-top">
@@ -205,7 +209,8 @@ export function renderAzulScreen({ room, game, youId, pick }) {
           <span class="score-badge">${p.score}分</span>
         </div>
         <div class="az-mini-wall">${miniWall}</div>
-        <div class="az-opp-floor">地板扣分项：${p.floor.length} 格</div>
+        <div class="az-opp-lines">${activeLines || '<span class="muted">图案行空</span>'}</div>
+        <div class="az-opp-floor">地板：${p.floor.length} 格</div>
       </div>
     `;
   }).join('');

@@ -429,14 +429,14 @@ export function renderSurviveScreen({ room, game, youId, selection, setupValue, 
       <div class="sv-ctrl-box ${myTurn ? 'mine' : ''}">
         <div class="sv-ctrl-msg">${myTurn ? `选好分值后，点地图上<b>任意空岛屿</b>落子（落地即暗分，请记牢高分位置！）` : `等待 <b>${esc(active ? active.name : '')}</b> 落子…`}</div>
         <div class="sv-val-pool">${poolChips || '<span class="muted">你的 10 名探险者已全放完</span>'}</div>
-        ${myTurn ? `<div class="sv-ctrl-btns"><button type="button" class="btn btn-outline small" id="sv-btn-auto-one">随机放这 1 个</button></div>` : ''}
+        ${myTurn ? `<div class="sv-ctrl-btns"><button type="button" class="btn btn-outline small" id="sv-btn-auto-one">随机放 1 个</button><button type="button" class="btn btn-gold small" id="sv-btn-auto-rest">一键自动放完剩余</button></div>` : ''}
       </div>
     `;
   } else if (game.phase === 'setup_boats') {
     ctrlHtml = `
       <div class="sv-ctrl-box ${myTurn ? 'mine' : ''}">
         <div class="sv-ctrl-msg">${myTurn ? `点击地图上<b>青色高亮近海格</b>放置你的初始救生船（剩 ${me.unplacedBoats} 艘）` : `等待 <b>${esc(active ? active.name : '')}</b> 放置救生船…`}</div>
-        ${myTurn ? `<div class="sv-ctrl-btns"><button type="button" class="btn btn-outline small" id="sv-btn-auto-one">随机放这 1 艘</button></div>` : ''}
+        ${myTurn ? `<div class="sv-ctrl-btns"><button type="button" class="btn btn-outline small" id="sv-btn-auto-one">随机放 1 艘</button><button type="button" class="btn btn-gold small" id="sv-btn-auto-rest">一键自动放完剩余</button></div>` : ''}
       </div>
     `;
   } else if (!myTurn) {

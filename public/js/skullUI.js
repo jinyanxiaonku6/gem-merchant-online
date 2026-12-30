@@ -179,7 +179,6 @@ export function renderSkullScreen({ room, game, youId, customBid, onCustomBidCha
       <span class="sk-pool-pill">${skullDiscSvg('flower', 20)} 玫瑰 <b>${me.handFlowers ?? 0}</b>（总${me.poolFlowers ?? 0}）</span>
       <span class="sk-pool-pill">${skullDiscSvg('skull', 20)} 骷髅 <b>${me.handSkulls ?? 0}</b>（总${me.poolSkulls ?? 0}）</span>
       <span class="sk-pool-pill gold">胜场 <b>${me.score}/2</b></span>
-      ${game.lastAction ? `<span class="sk-guide-inline">动态：${esc(game.lastAction.text)}</span>` : ''}
     </div>
   `;
 

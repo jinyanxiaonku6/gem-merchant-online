@@ -6,6 +6,8 @@ import { renderLoveLetterScreen } from './loveLetterUI.js';
 import { renderSkullScreen } from './skullUI.js';
 import { renderAzulScreen } from './azulUI.js';
 import { renderTake6Screen } from './take6UI.js';
+import { renderModernArtScreen } from './modernArtUI.js';
+import { renderAbracaScreen } from './abracaUI.js';
 import { sound } from './sound.js';
 
 const STORAGE_KEY = 'gem_merchant_session_v1';
@@ -18,6 +20,8 @@ const GAME_NAMES = {
   'skull': '骷髅牌',
   'azul': '花砖物语',
   'take6': '谁是牛头王',
+  'modern-art': '现代艺术',
+  'abraca': '出包魔法师',
 };
 
 const state = {
@@ -42,6 +46,8 @@ const state = {
   skCustomBid: 1,
   // 花砖物语
   azPick: null, // { source, factoryIndex, color, count }
+  // 现代艺术
+  maBid: 10,
   // 音效去重
   lastLogId: 0,
   lastTurnKey: '',
@@ -105,6 +111,8 @@ function showScreen(name) {
     skull: 'skull-screen',
     azul: 'azul-screen',
     take6: 'take6-screen',
+    'modern-art': 'modernart-screen',
+    abraca: 'abraca-screen',
   };
   for (const [key, id] of Object.entries(map)) {
     $(id).classList.toggle('hidden', key !== name);
@@ -440,6 +448,8 @@ function openResultModal() {
     else if (gt === 'skull') { sub = `${r.alive ? '存活' : '已淘汰'} · 余盘 ${r.discsLeft}`; scoreText = `${r.score} 胜`; }
     else if (gt === 'azul') { sub = `终局奖励 +${r.bonusPoints}（行${r.completedRows}/列${r.completedCols}/色${r.completedColors}）`; scoreText = `${r.score} 分`; }
     else if (gt === 'take6') { sub = `共吃牌 ${r.takenCount} 张（牛头越少越棒）`; scoreText = `${r.bulls} 头牛`; }
+    else if (gt === 'modern-art') { sub = '4 季画作变现后现金总额'; scoreText = `$${r.cash}k`; }
+    else if (gt === 'abraca') { sub = `终局剩余生命 ${r.hp}/6`; scoreText = `${r.score} 分`; }
     else { sub = `发展卡 ${r.cardPoints} 分(${r.cardsCount}张) · 贵族 ${r.noblePoints} 分(${r.noblesCount}位)`; scoreText = `${r.score} 分`; }
     return `<div class="rank-row ${r.rank === 1 ? 'winner' : ''}"><div class="rank-num">#${r.rank}</div><div><div class="rank-name">${esc(r.name)} ${r.id === state.youId ? '<span class="badge">我</span>' : ''} ${r.isAI ? '<span class="badge ai">AI</span>' : ''}</div><div class="rank-sub">${sub}</div></div><div class="rank-score">${scoreText}</div></div>`;
   }).join('');
@@ -492,6 +502,8 @@ function renderActiveGame() {
   else if (gt === 'skull') renderSkullScreen({ room: state.room, game: state.game, youId: state.youId, customBid: state.skCustomBid, onCustomBidChange: (v) => { state.skCustomBid = v; } });
   else if (gt === 'azul') renderAzulScreen({ room: state.room, game: state.game, youId: state.youId, pick: state.azPick });
   else if (gt === 'take6') renderTake6Screen({ room: state.room, game: state.game, youId: state.youId });
+  else if (gt === 'modern-art') renderModernArtScreen({ room: state.room, game: state.game, youId: state.youId, bidAmount: state.maBid, onBidChange: (v) => { state.maBid = v; } });
+  else if (gt === 'abraca') renderAbracaScreen({ room: state.room, game: state.game, youId: state.youId });
   else renderGemGame();
 }
 
@@ -770,6 +782,40 @@ function bindEvents() {
       sound.error();
       return sendAction({ type: 'choose_row', rowIndex: Number(rowBtn.dataset.t6Row) });
     }
+  });
+
+  // 现代艺术
+  $('modernart-screen').addEventListener('click', (e) => {
+    if (!state.room || state.room.gameType !== 'modern-art' || !state.game) return;
+    const me = getMe(); if (!me) return;
+    const playBtn = e.target.closest('[data-ma-play]');
+    if (playBtn && !playBtn.disabled) { sound.chip(); return sendAction({ type: 'play_card', cardId: playBtn.dataset.maPlay }); }
+    const pairBtn = e.target.closest('[data-ma-pair]');
+    if (pairBtn) return sendAction({ type: 'pair_double', cardId: pairBtn.dataset.maPair });
+    if (e.target.closest('#ma-btn-skip-double')) return sendAction({ type: 'skip_double' });
+    const step = e.target.closest('[data-ma-step]');
+    if (step) {
+      const minVal = state.game.phase === 'set_fixed' || state.game.phase === 'bid_sealed' ? 0 : ((state.game.lot && state.game.lot.highestBid) || 0) + 1;
+      state.maBid = Math.min(me.cash, Math.max(minVal, state.maBid + Number(step.dataset.maStep)));
+      return renderActiveGame();
+    }
+    if (e.target.closest('#ma-btn-set-fixed')) return sendAction({ type: 'set_fixed', price: state.maBid });
+    if (e.target.closest('#ma-btn-buy-fixed')) return sendAction({ type: 'buy_fixed' });
+    if (e.target.closest('#ma-btn-sealed')) return sendAction({ type: 'sealed_bid', amount: state.maBid });
+    if (e.target.closest('#ma-btn-bid')) return sendAction({ type: 'bid', amount: state.maBid });
+    if (e.target.closest('#ma-btn-pass')) return sendAction({ type: 'pass' });
+  });
+
+  // 出包魔法师
+  $('abraca-screen').addEventListener('click', (e) => {
+    if (!state.room || state.room.gameType !== 'abraca' || !state.game) return;
+    const castBtn = e.target.closest('[data-ab-cast]');
+    if (castBtn && !castBtn.disabled) {
+      sound.chip();
+      return sendAction({ type: 'cast', spellValue: Number(castBtn.dataset.abCast) });
+    }
+    if (e.target.closest('#ab-btn-end-turn')) return sendAction({ type: 'end_turn' });
+    if (e.target.closest('#ab-btn-next-round')) return sendAction({ type: 'next_round' });
   });
 }
 

@@ -18,6 +18,10 @@ const azulEngine = require('./src/azulEngine');
 const { chooseAzulAIAction: chooseAzulAI } = require('./src/azulAI');
 const take6Engine = require('./src/take6Engine');
 const { chooseTake6AIAction: chooseTake6AI } = require('./src/take6AI');
+const modernArtEngine = require('./src/modernArtEngine');
+const { chooseModernArtAIAction: chooseModernArtAI } = require('./src/modernArtAI');
+const abracaEngine = require('./src/abracaEngine');
+const { chooseAbracaAIAction: chooseAbracaAI } = require('./src/abracaAI');
 
 const GAMES = {
   'gem-merchant': { name: '宝石商人', engine: gemEngine, ai: chooseGemAI },
@@ -26,6 +30,8 @@ const GAMES = {
   'skull':        { name: '骷髅牌', engine: skullEngine, ai: chooseSkullAI },
   'azul':         { name: '花砖物语', engine: azulEngine, ai: chooseAzulAI },
   'take6':        { name: '谁是牛头王', engine: take6Engine, ai: chooseTake6AI },
+  'modern-art':   { name: '现代艺术', engine: modernArtEngine, ai: chooseModernArtAI },
+  'abraca':       { name: '出包魔法师', engine: abracaEngine, ai: chooseAbracaAI },
 };
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -141,6 +147,32 @@ function scheduleNext(room) {
       broadcastRoom(room);
       scheduleNext(room);
     }, 4000);
+    return;
+  }
+
+  if (gt === 'abraca' && room.game.phase === 'round_end') {
+    room.revealTimer = setTimeout(() => {
+      room.revealTimer = null;
+      if (!room.game || room.game.phase !== 'round_end') return;
+      abracaEngine.applyAction(room.game, 'system', { type: 'next_round' });
+      room.updatedAt = Date.now();
+      broadcastRoom(room);
+      scheduleNext(room);
+    }, 4200);
+    return;
+  }
+
+  if (gt === 'modern-art' && room.game.phase === 'bid_sealed') {
+    const pending = room.game.players.find((p) => p.isAI && room.game.lot && room.game.lot.sealedBids[p.id] === undefined);
+    if (!pending) return;
+    room.aiTimer = setTimeout(() => {
+      room.aiTimer = null;
+      if (!room.game || room.game.phase !== 'bid_sealed' || !room.game.lot) return;
+      const p = room.game.players.find((x) => x.isAI && room.game.lot.sealedBids[x.id] === undefined);
+      if (!p) return;
+      const act = ai(room.game, p);
+      if (act) runAndBroadcast(room, p.id, act);
+    }, 650);
     return;
   }
 

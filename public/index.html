@@ -57,6 +57,14 @@
                 <strong>谁是牛头王</strong>
                 <small>暗出互坑 · 爆6吃牛</small>
               </button>
+              <button type="button" class="game-pick-btn" data-game-type="modern-art">
+                <strong>现代艺术</strong>
+                <small>5种拍卖 · 4季炒画</small>
+              </button>
+              <button type="button" class="game-pick-btn" data-game-type="abraca">
+                <strong>出包魔法师</strong>
+                <small>盲石推理 · 连锁互炸</small>
+              </button>
             </div>
             <div class="player-count-row" id="create-count-group">
               <button type="button" class="chip-btn" data-count="2">2 人局</button>
@@ -77,7 +85,7 @@
         </div>
 
         <div class="lobby-footer">
-          <button type="button" id="btn-lobby-rules" class="btn-link">查看 6 款游戏速查规则</button>
+          <button type="button" id="btn-lobby-rules" class="btn-link">查看 8 款游戏速查规则</button>
           <span class="conn-dot-wrap"><span id="conn-dot" class="conn-dot"></span><span id="conn-text">连接中…</span></span>
         </div>
       </div>
@@ -106,6 +114,8 @@
         <button type="button" class="chip-btn small" data-wait-game="skull">骷髅牌</button>
         <button type="button" class="chip-btn small" data-wait-game="azul">花砖物语</button>
         <button type="button" class="chip-btn small" data-wait-game="take6">谁是牛头王</button>
+        <button type="button" class="chip-btn small" data-wait-game="modern-art">现代艺术</button>
+        <button type="button" class="chip-btn small" data-wait-game="abraca">出包魔法师</button>
       </div>
 
       <div class="seats-grid" id="waiting-seats"></div>
@@ -291,6 +301,53 @@
     <footer id="t6-my-hand" class="t6-my-hand"></footer>
   </section>
 
+  <!-- 9. 现代艺术（美术馆黑金风） -->
+  <section id="modernart-screen" class="screen game-viewport ma-theme hidden">
+    <header class="topbar compact">
+      <div class="topbar-left">
+        <span class="mini-brand">现代艺术</span>
+        <span class="pill">房号 <strong id="ma-room-code">----</strong></span>
+        <span class="pill" id="ma-season-pill">第 1/4 季</span>
+      </div>
+      <div class="topbar-center"><div id="ma-turn-indicator" class="turn-indicator">准备中…</div></div>
+      <div class="topbar-right">
+        <button type="button" data-open-log class="icon-btn">战报</button>
+        <button type="button" data-open-rules="modern-art" class="icon-btn">规则</button>
+        <button type="button" data-toggle-sound class="icon-btn sound-toggle-btn">音效开</button>
+        <button type="button" data-leave-ingame class="icon-btn danger">退出</button>
+      </div>
+    </header>
+    <div id="ma-artists-bar" class="ma-artists-bar"></div>
+    <main class="ma-layout">
+      <aside id="ma-opponents-col" class="ma-opponents-col"></aside>
+      <div id="ma-stage" class="ma-stage"></div>
+    </main>
+    <footer id="ma-my-dashboard" class="ma-my-dashboard"></footer>
+  </section>
+
+  <!-- 10. 出包魔法师（星夜魔法塔） -->
+  <section id="abraca-screen" class="screen game-viewport ab-theme hidden">
+    <header class="topbar compact">
+      <div class="topbar-left">
+        <span class="mini-brand">出包魔法师</span>
+        <span class="pill">房号 <strong id="ab-room-code">----</strong></span>
+        <span class="pill" id="ab-round-pill">第 1 局</span>
+      </div>
+      <div class="topbar-center"><div id="ab-turn-indicator" class="turn-indicator">准备中…</div></div>
+      <div class="topbar-right">
+        <button type="button" data-open-log class="icon-btn">战报</button>
+        <button type="button" data-open-rules="abraca" class="icon-btn">规则</button>
+        <button type="button" data-toggle-sound class="icon-btn sound-toggle-btn">音效开</button>
+        <button type="button" data-leave-ingame class="icon-btn danger">退出</button>
+      </div>
+    </header>
+    <div id="ab-opponents-row" class="ab-opponents-row"></div>
+    <main class="ab-layout">
+      <div id="ab-stage" class="ab-stage"></div>
+    </main>
+    <footer id="ab-my-dashboard" class="ab-my-dashboard"></footer>
+  </section>
+
   <!-- 共用战报侧栏 -->
   <aside id="log-drawer" class="log-drawer hidden">
     <div class="log-drawer-head">
@@ -353,6 +410,8 @@
         <button type="button" class="chip-btn small" data-rule-tab="skull">骷髅牌</button>
         <button type="button" class="chip-btn small" data-rule-tab="azul">花砖物语</button>
         <button type="button" class="chip-btn small" data-rule-tab="take6">谁是牛头王</button>
+        <button type="button" class="chip-btn small" data-rule-tab="modern-art">现代艺术</button>
+        <button type="button" class="chip-btn small" data-rule-tab="abraca">出包魔法师</button>
       </div>
       <div class="rules-content" id="rules-gem-merchant">
         <div class="rule-block"><h4>目标</h4><p>任意玩家达到 <strong>15 分</strong>触发最后一轮，拉平回合后总分高者胜（同分少卡胜）。</p></div>
@@ -393,6 +452,15 @@
         <div class="rule-block"><h4>目标</h4><p>共 104 张数字牌（1–104），每人发 10 张打 10 回合。<strong>累计吃到牛头最少的人夺冠！</strong></p></div>
         <div class="rule-block"><h4>每回合规则</h4><ol><li>所有人同时<strong>暗出 1 张牌</strong>，亮牌后按数字<strong>从小到大</strong>依次落位。</li><li>每张牌自动接到「末尾小于它、且<strong>差值最小</strong>」的那一排。</li><li>如果放上去成为该排 <strong>第 6 张</strong>，就<strong>吃掉前 5 张的牛头</strong>，自己的牌变成新排头！</li><li>如果比 4 排末尾都小，则由该玩家<strong>自选 1 排吃掉</strong>（界面会标出牛头最少的「推荐」排）。</li></ol></div>
         <div class="rule-block"><h4>牛头数怎么算</h4><p>普通牌 <strong>1 牛</strong> · 5 的倍数 <strong>2 牛</strong> · 10 的倍数 <strong>3 牛</strong> · 11 的倍数 <strong>5 牛</strong> · 传奇 <strong>55 号 = 7 牛</strong>。</p></div>
+      </div>
+      <div class="rules-content hidden" id="rules-modern-art">
+        <div class="rule-block"><h4>目标</h4><p>每人开局 <strong>$100k</strong>，共 <strong>4 季</strong>。哪位画家本季卖出多就能涨价，<strong>4 季结束现金最多者夺冠！</strong></p></div>
+        <div class="rule-block"><h4>5 种拍卖方式</h4><ul><li><strong>公开竞价</strong>：轮流自由加价，价高者得。</li><li><strong>轮流一次</strong>：顺时针每人仅 1 次加价或放弃机会，卖家最后拍板。</li><li><strong>暗标竞拍</strong>：全员秘密写价同时揭晓，最高者得。</li><li><strong>一口价</strong>：卖家定价，先点头买走；无人要则卖家自购。</li><li><strong>双重拍卖</strong>：可搭售同画家第 2 张非双重画作打包一起拍！</li></ul></div>
+        <div class="rule-block"><h4>季末估值</h4><p>任意画家在本季摆出 <strong>第 5 张画作</strong>时本季立刻结算！卖出前 3 名分别 <strong>+$30k / +$20k / +$10k</strong>（累加前季身价），未进前 3 本季价值 <strong>$0k</strong>。</p></div>
+      </div>
+      <div class="rules-content hidden" id="rules-abraca">
+        <div class="rule-block"><h4>目标</h4><p>共 36 块魔法石，<strong>编号 = 总张数</strong>（1 巨龙只有 1 张，8 药水有 8 张）。<strong>你看不见自己的 5 块，只能看对手的！</strong>先拿 <strong>8 分</strong>夺冠。</p></div>
+        <div class="rule-block"><h4>施法与出包</h4><ul><li>喊中自己有的法术 → <strong>成功释放技能</strong>，并可继续连锁喊编号 <strong>≥ 上次</strong> 的法术，或见好就收补满手牌。</li><li>喊了自己没有的法术 → <strong>出包自爆 -1 血</strong>，回合立刻结束！</li><li>清完 5 石或击倒对手得 <strong>+3 分</strong>（幸存者 +1 分），偷看的秘密石每块额外 <strong>+1 分</strong>。</li></ul></div>
       </div>
     </div>
   </div>

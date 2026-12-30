@@ -1,6 +1,6 @@
 'use strict';
 
-import { renderLogDrawer, renderRecentFeedHtml } from './logUI.js';
+import { renderLogDrawer, formatRichLogText } from './logUI.js';
 import { sound } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -125,6 +125,84 @@ export function renderAbracaRoundSummaryHtml(sum, spells, { targetScore = 8, sho
   `;
 }
 
+function renderAbracaLogItem(item, idx, youId, spells) {
+  const rnd = `R${item.round || 1}`;
+  const isLatest = idx === 0;
+  const isMe = Boolean(item.actorId && item.actorId === youId);
+  const actorLabel = item.actorName ? `${esc(item.actorName)}${isMe ? '(我)' : ''}` : '';
+
+  // 1) 施法成功 / 施法出包：高对比度视觉事件卡（彩色法术芯片 + 清晰掉血/回血/秘石徽章）
+  if (item.spellValue && (item.outcome === 'hit' || item.outcome === 'miss')) {
+    const v = item.spellValue;
+    const spName = item.spellName || (spells[v] && spells[v].name) || `${v}号`;
+    const isMiss = item.outcome === 'miss';
+
+    const spellPill = isMiss
+      ? `<span class="ab-vc-spell miss" style="--sc:${spellColor(v)}"><i>✕</i><b>${v}</b> ${esc(spName)}</span>`
+      : `<span class="ab-vc-spell hit" style="--sc:${spellColor(v)}"><b>${v}</b> ${esc(spName)}</span>`;
+
+    const badges = [];
+    if (isMiss) {
+      badges.push(`<span class="ab-vc-pill miss">${v === 1 ? '喊错反噬' : '手里没有'}</span>`);
+    }
+    if (item.dieResult) {
+      badges.push(`<span class="ab-vc-pill die">骰 ${item.dieResult}</span>`);
+    }
+    if (item.secretGain) {
+      badges.push('<span class="ab-vc-pill owl">偷看秘石 +1</span>');
+    }
+    if (Array.isArray(item.hpChanges) && item.hpChanges.length > 0) {
+      for (const ch of item.hpChanges) {
+        const hitMe = ch.id === youId;
+        const targetNm = hitMe ? '我' : ch.name;
+        if (ch.delta < 0) {
+          badges.push(`<span class="ab-vc-pill ${hitMe ? 'dmg-me' : 'dmg'}">${esc(targetNm)} ${ch.delta}❤ <em>(剩${ch.hp})</em></span>`);
+        } else if (ch.delta > 0) {
+          badges.push(`<span class="ab-vc-pill heal">${esc(targetNm)} +${ch.delta}❤ <em>(现${ch.hp})</em></span>`);
+        }
+      }
+    } else if (!isMiss && (v === 3 || v === 8)) {
+      badges.push('<span class="ab-vc-pill mute">已满血 (6/6)</span>');
+    }
+
+    return `
+      <div class="ab-vlog-card ${isMiss ? 'is-miss' : 'is-hit'} ${isMe ? 'is-me' : ''} ${isLatest ? 'is-latest' : ''}">
+        <span class="ab-vc-actor ${isMe ? 'me' : ''}">${actorLabel}</span>
+        ${spellPill}
+        <div class="ab-vc-badges">${badges.join('')}</div>
+        <span class="ab-vc-rnd">${rnd}</span>
+      </div>
+    `;
+  }
+
+  // 2) 结束回合 / 系统开局：弱化为轻盈单行分割提示，不抢核心施法视觉重心
+  if (item.type === 'pass') {
+    return `
+      <div class="ab-vlog-slim pass ${isLatest ? 'is-latest' : ''}">
+        <span>— ${actorLabel || esc(item.text)} 结束回合，补满 5 石 —</span>
+        <em>${rnd}</em>
+      </div>
+    `;
+  }
+  if (item.type === 'round' || item.type === 'system') {
+    return `
+      <div class="ab-vlog-slim sys ${isLatest ? 'is-latest' : ''}">
+        <span>✦ ${formatRichLogText(item.text)}</span>
+        <em>${rnd}</em>
+      </div>
+    `;
+  }
+
+  // 3) 小局结算 / 终局结算：醒目金色总结条
+  return `
+    <div class="ab-vlog-summary ${isLatest ? 'is-latest' : ''}">
+      <span class="ab-vc-pill gold">结算</span>
+      <span class="ab-vs-txt">${formatRichLogText(item.text)}</span>
+      <span class="ab-vc-rnd">${rnd}</span>
+    </div>
+  `;
+}
+
 export function renderAbracaScreen({ room, game, youId, logFilter = 'all' }) {
   const me = game.players.find((p) => p.id === youId);
   if (!me) return;
@@ -230,9 +308,10 @@ export function renderAbracaScreen({ room, game, youId, logFilter = 'all' }) {
       return `<button type="button" class="ab-filter-btn ${on ? 'active' : ''}" data-ab-filter="${esc(f.id)}">${esc(f.label)}</button>`;
     }).join('');
 
-    const filteredLogs = activeFilter === 'all'
+    const filteredLogs = (activeFilter === 'all'
       ? game.log
-      : game.log.filter((item) => item.actorId === activeFilter);
+      : game.log.filter((item) => item.actorId === activeFilter)
+    ).slice(-28).reverse();
 
     const replayBtnHtml = game.roundHistory && game.roundHistory.length > 0
       ? `<button type="button" class="btn btn-outline small" id="ab-btn-replay-round">回看上局结算 (${game.roundHistory.length})</button>`
@@ -247,8 +326,8 @@ export function renderAbracaScreen({ room, game, youId, logFilter = 'all' }) {
         </div>
         <div class="ab-log-list">
           ${filteredLogs.length > 0
-            ? renderRecentFeedHtml(filteredLogs, 24, 'R')
-            : '<div class="muted" style="padding:8px;text-align:center;">该玩家本局暂无施法记录</div>'}
+            ? filteredLogs.map((item, idx) => renderAbracaLogItem(item, idx, youId, spells)).join('')
+            : '<div class="muted" style="padding:10px;text-align:center;">该玩家本局暂无施法记录</div>'}
         </div>
       </div>
     `;
@@ -290,5 +369,5 @@ export function renderAbracaScreen({ room, game, youId, logFilter = 'all' }) {
     ${secretsPanelHtml}
   `;
 
-  renderLogDrawer(game.log, 'R');
+  renderLogDrawer(game.log, 'R', (item, idx) => renderAbracaLogItem(item, idx, youId, spells));
 }

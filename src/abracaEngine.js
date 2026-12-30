@@ -44,8 +44,13 @@ function addLog(game, type, text, meta = {}) {
     type,
     text,
     actorId: meta.actorId || null,
+    actorName: meta.actorName || null,
     spellValue: meta.spellValue || null,
+    spellName: meta.spellName || null,
     outcome: meta.outcome || null, // 'hit' | 'miss' | null
+    hpChanges: meta.hpChanges || null, // [{ id, name, delta, hp }]
+    dieResult: meta.dieResult || null,
+    secretGain: Boolean(meta.secretGain),
     at: Date.now(),
   };
   game.log.push(entry);
@@ -270,7 +275,7 @@ function applyAction(game, playerId, action) {
 
   if (action.type === 'end_turn') {
     if (game.castCountThisTurn === 0) return { ok: false, error: '每回合至少要尝试施法 1 次！' };
-    addLog(game, 'pass', `${actor.name} 见好就收，补满手牌结束回合。`, { actorId: actor.id });
+    addLog(game, 'pass', `${actor.name} 见好就收，补满手牌结束回合。`, { actorId: actor.id, actorName: actor.name });
     refillAndAdvance(game, actor);
     return { ok: true };
   }
@@ -300,6 +305,7 @@ function applyAction(game, playerId, action) {
         at: Date.now(),
       };
     }
+    const prevHp = actor.hp;
     damagePlayer(game, actor, selfDmg);
     addLog(
       game,
@@ -307,7 +313,15 @@ function applyAction(game, playerId, action) {
       val === 1
         ? `巨龙反噬！${actor.name} 喊错「1 古代巨龙」（手里没有），掷骰自扣 ${selfDmg} 血（剩 ${actor.hp}）！`
         : `出包啦！${actor.name} 喊了「${val} ${SPELLS[val].name}」但手里没有，自爆 -1 血（剩 ${actor.hp}）！`,
-      { actorId: actor.id, spellValue: val, outcome: 'miss' }
+      {
+        actorId: actor.id,
+        actorName: actor.name,
+        spellValue: val,
+        spellName: SPELLS[val].name,
+        outcome: 'miss',
+        dieResult: val === 1 ? selfDmg : null,
+        hpChanges: [{ id: actor.id, name: actor.name, delta: actor.hp - prevHp, hp: actor.hp }],
+      }
     );
     if (actor.hp <= 0) {
       concludeSubRound(game, 'self_ko', null, `${actor.name} 施法出包自爆阵亡`);
@@ -326,11 +340,15 @@ function applyAction(game, playerId, action) {
   const n = game.players.length;
   const leftIdx = (game.currentPlayerIndex + 1) % n;
   const rightIdx = (game.currentPlayerIndex + n - 1) % n;
+  const prevHpMap = new Map(game.players.map((p) => [p.id, p.hp]));
   let effectNote = '';
+  let rolledDie = null;
+  let gainedSecret = false;
 
   switch (val) {
     case 1: {
       const d = rollD3();
+      rolledDie = d;
       game.players.forEach((p) => { if (p.id !== actor.id) damagePlayer(game, p, d); });
       game.lastDieRoll = {
         id: game.nextDieId++,
@@ -354,6 +372,7 @@ function applyAction(game, playerId, action) {
       break;
     case 3: {
       const h = rollD3();
+      rolledDie = h;
       healPlayer(actor, h);
       game.lastDieRoll = {
         id: game.nextDieId++,
@@ -374,6 +393,7 @@ function applyAction(game, playerId, action) {
       if (game.secrets.length > 0) {
         const sec = game.secrets.pop();
         actor.secretCount += 1;
+        gainedSecret = true;
         game.privateSecrets[actor.id] = [...(game.privateSecrets[actor.id] || []), sec.value];
         effectNote = '偷看并收藏了 1 块秘密石（仅本人可见，存活结算 +1 分）！';
       } else {
@@ -399,10 +419,19 @@ function applyAction(game, playerId, action) {
       break;
   }
 
+  const hpChanges = game.players
+    .map((p) => ({ id: p.id, name: p.name, delta: p.hp - prevHpMap.get(p.id), hp: p.hp }))
+    .filter((c) => c.delta !== 0);
+
   addLog(game, 'buy', `${actor.name} 喊中「${val} ${SPELLS[val].name}」！${effectNote}`, {
     actorId: actor.id,
+    actorName: actor.name,
     spellValue: val,
+    spellName: SPELLS[val].name,
     outcome: 'hit',
+    hpChanges,
+    dieResult: rolledDie,
+    secretGain: gainedSecret,
   });
 
   if (actor.hand.length === 0) {

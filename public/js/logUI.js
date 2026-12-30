@@ -42,12 +42,29 @@ function defaultRoundLabel(item, prefix = 'R') {
   return '—';
 }
 
-export function renderLogDrawer(logItems, roundPrefix = 'R') {
+// 自动把纯文字战报中的关键卡牌名、扣血/加分/金额高亮成清晰视觉芯片
+export function formatRichLogText(rawText) {
+  let html = esc(rawText);
+  // 「...」与【...】高亮
+  html = html.replace(/「([^」]+)」/g, '<span class="lt-quote">$1</span>');
+  html = html.replace(/【([^】]+)】/g, '<span class="lt-bracket">$1</span>');
+  // 扣血 / 阵亡 / 吞噬高亮（亮红）
+  html = html.replace(/((?:自爆|自扣|各\s*)?-\d+\s*血|遇难|阵亡|吞噬了[^！。，]+)/g, '<span class="lt-dmg">$1</span>');
+  // 回血 / 得分 / 获救 / 金额高亮（亮绿/亮金）
+  html = html.replace(/(\+\d+\s*(?:血|分)|永久获救|登船|\+\$\d+k|\$\d+k)/g, '<span class="lt-gain">$1</span>');
+  return html;
+}
+
+export function renderLogDrawer(logItems, roundPrefix = 'R', customRenderer = null) {
   const el = document.getElementById('log-list');
   if (!el) return;
   const list = (logItems || []).slice().reverse();
   if (!list.length) {
     el.innerHTML = '<div class="muted">暂无战报记录</div>';
+    return;
+  }
+  if (typeof customRenderer === 'function') {
+    el.innerHTML = list.map((item, idx) => customRenderer(item, idx)).join('');
     return;
   }
   el.innerHTML = list.map((item, idx) => {
@@ -60,7 +77,7 @@ export function renderLogDrawer(logItems, roundPrefix = 'R') {
           <span class="log-round">${esc(label)}</span>
           ${idx === 0 ? '<span class="log-new-dot">最新</span>' : ''}
         </div>
-        <div class="log-card-text">${esc(item.text)}</div>
+        <div class="log-card-text">${formatRichLogText(item.text)}</div>
       </div>
     `;
   }).join('');
@@ -75,7 +92,7 @@ export function renderRecentFeedHtml(logItems, limit = 5, roundPrefix = 'R') {
     return `
       <div class="feed-row ${m.cls} ${idx === 0 ? 'is-latest' : ''}">
         <span class="feed-tag ${m.cls}">${m.tag}</span>
-        <span class="feed-text">${esc(item.text)}</span>
+        <span class="feed-text">${formatRichLogText(item.text)}</span>
         <span class="feed-rnd">${esc(label)}</span>
       </div>
     `;

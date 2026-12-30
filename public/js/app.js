@@ -61,9 +61,11 @@ const state = {
   // 规则弹窗
   ruleGame: 'gem-merchant',
   ruleMode: 'brief', // 'brief' | 'detailed'
-  // 音效去重
+  // 音效去重 & 受击状态追踪
   lastLogId: 0,
   lastTurnKey: '',
+  prevSurviveDeadMine: 0,
+  prevSurviveDeadOpp: 0,
   bannerTimer: null,
 };
 
@@ -497,13 +499,73 @@ function openResultModal() {
   openModal('result-modal');
 }
 
+function triggerSelfHitFlash() {
+  const el = $('ab-my-dashboard');
+  if (!el) return;
+  el.classList.remove('hit-flash');
+  void el.offsetWidth;
+  el.classList.add('hit-flash');
+  setTimeout(() => el.classList.remove('hit-flash'), 480);
+}
+
 function handleSoundEffects() {
   const game = state.game;
   if (!game) return;
+  const gt = state.room ? state.room.gameType : '';
   const latest = game.lastAction;
+
   if (latest && latest.id !== state.lastLogId) {
     state.lastLogId = latest.id;
-    if (['noble', 'win_prop', 'sell_reveal', 'round_win', 'win_round', 'score'].includes(latest.type)) {
+
+    // 1) 《出包魔法师》精准区分：自己出包自爆 vs 被对手打中掉血 vs 打中对手掉血 vs 回血 vs 猫头鹰
+    if (gt === 'abraca' && (latest.outcome === 'hit' || latest.outcome === 'miss')) {
+      const changes = Array.isArray(latest.hpChanges) ? latest.hpChanges : [];
+      const meLost = changes.some((c) => c.id === state.youId && c.delta < 0);
+      const oppLost = changes.some((c) => c.id !== state.youId && c.delta < 0);
+      const anyHeal = changes.some((c) => c.delta > 0);
+      const isMyMiss = latest.outcome === 'miss' && latest.actorId === state.youId;
+
+      if (isMyMiss) {
+        sound.selfBoom();
+        triggerSelfHitFlash();
+        showBanner(latest.text);
+      } else if (meLost) {
+        sound.hitSelf();
+        triggerSelfHitFlash();
+        showBanner(latest.text);
+      } else if (oppLost) {
+        sound.hitOpponent();
+        if (latest.outcome === 'miss') showBanner(latest.text);
+      } else if (latest.spellValue === 4) {
+        sound.owl();
+      } else if (anyHeal || latest.spellValue === 3 || latest.spellValue === 8) {
+        sound.heal();
+      } else {
+        sound.buy();
+      }
+    } else if (gt === 'survive') {
+      // 2) 《逃离绝命岛》区分己方探险者遇难 vs 对手探险者遇难
+      const me = getMe();
+      const myDead = me ? (me.deadCount || 0) : 0;
+      const oppDead = (game.players || []).filter((p) => p.id !== state.youId).reduce((s, p) => s + (p.deadCount || 0), 0);
+      if (myDead > state.prevSurviveDeadMine) {
+        sound.hitSelf();
+        showBanner(latest.text);
+      } else if (oppDead > state.prevSurviveDeadOpp) {
+        sound.hitOpponent();
+        showBanner(latest.text);
+      } else if (['noble', 'win_prop', 'round_win', 'win_round', 'score'].includes(latest.type)) {
+        sound.noble();
+        showBanner(latest.text);
+      } else if (['boom', 'elim', 'final', 'warn'].includes(latest.type)) {
+        sound.error();
+        showBanner(latest.text);
+      } else if (['buy', 'draft', 'reveal'].includes(latest.type)) sound.buy();
+      else if (['reserve', 'place'].includes(latest.type)) sound.reserve();
+      else sound.chip();
+      state.prevSurviveDeadMine = myDead;
+      state.prevSurviveDeadOpp = oppDead;
+    } else if (['noble', 'win_prop', 'sell_reveal', 'round_win', 'win_round', 'score'].includes(latest.type)) {
       sound.noble();
       if (['noble', 'win_prop', 'round_win', 'win_round'].includes(latest.type)) showBanner(latest.text);
     } else if (['boom', 'elim', 'final', 'warn'].includes(latest.type)) {
@@ -553,6 +615,7 @@ function handleRoomUpdate(payload) {
 
   if (state.room.status === 'waiting') {
     state.lastLogId = 0; state.lastTurnKey = '';
+    state.prevSurviveDeadMine = 0; state.prevSurviveDeadOpp = 0;
     state.selectedTokens = []; state.fsCustomBid = 1;
     state.llSelectedCardId = null; state.llSelectedTargetId = null; state.llSelectedGuess = null;
     state.skCustomBid = 1; state.azPick = null; state.svSelection = null; state.svSetupValue = 6;

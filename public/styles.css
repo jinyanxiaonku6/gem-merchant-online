@@ -1566,3 +1566,195 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 @media (max-width: 720px) {
   .ll-cheat-grid { grid-template-columns: 1fr; }
 }
+
+/* ==================== 8. 谁是牛头王（暖木牧场琥珀棕） ==================== */
+.t6-theme {
+  background: radial-gradient(circle at 50% 15%, #5c381b 0%, #311d0f 55%, #170d06 100%);
+}
+.t6-players-bar {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.22);
+}
+.t6-player-chip {
+  background: rgba(44, 26, 14, 0.9);
+  border: 1.5px solid rgba(251, 191, 36, 0.3);
+  border-radius: 999px;
+  padding: 4px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.t6-player-chip.self { border-color: #fde047; }
+.t6-player-chip.choosing { border-color: #fb7185; box-shadow: 0 0 12px rgba(251, 113, 133, 0.45); }
+.t6-pname { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+.t6-pbulls { display: inline-flex; align-items: center; gap: 3px; color: #fecaca; font-weight: 700; }
+.t6-pbulls b { color: #fef08a; font-size: 14px; }
+.t6-pstate { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; font-weight: 700; }
+.t6-pstate.done { background: rgba(16, 185, 129, 0.25); color: #a7f3d0; }
+.t6-pstate.wait { background: rgba(255, 255, 255, 0.08); color: var(--text-muted); }
+.t6-pstate.warn { background: rgba(248, 113, 113, 0.3); color: #fecaca; }
+
+.t6-layout {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 8px 14px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+.t6-rows-board {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.t6-row {
+  min-height: 0;
+  background: rgba(28, 16, 8, 0.72);
+  border: 1.5px solid rgba(251, 191, 36, 0.26);
+  border-radius: 13px;
+  padding: 6px 10px;
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  cursor: default;
+  transition: border-color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
+}
+.t6-row.danger-row { border-color: rgba(248, 113, 113, 0.65); }
+.t6-row.selectable { cursor: pointer; border-color: #fde047; background: rgba(120, 53, 15, 0.45); }
+.t6-row.selectable:hover { transform: translateX(3px); border-color: #fb7185; box-shadow: 0 0 14px rgba(251, 113, 133, 0.35); }
+.t6-row.recommended { border-color: #34d399; box-shadow: 0 0 14px rgba(52, 211, 153, 0.35); }
+.t6-row-meta { display: flex; flex-direction: column; gap: 3px; }
+.t6-ridx { font-family: var(--font-serif); font-size: 13.5px; font-weight: 800; color: #fde68a; }
+.t6-rbulls { font-size: 11.5px; font-weight: 700; color: #fecaca; display: inline-flex; align-items: center; gap: 3px; }
+.t6-rec-tag { font-size: 10px; font-weight: 800; background: #10b981; color: #022c22; padding: 1px 6px; border-radius: 999px; width: fit-content; }
+
+.t6-row-cards {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+.t6-card {
+  height: 100%;
+  max-height: 82px;
+  min-height: 54px;
+  border-radius: 10px;
+  padding: 4px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.38);
+}
+.t6-card.t1, .t6-hand-card.t1 { background: linear-gradient(155deg, #fffbeb, #f1e3c6); color: #3b2314; border-color: #d6c096; }
+.t6-card.t2, .t6-hand-card.t2 { background: linear-gradient(155deg, #dbeafe, #93c5fd); color: #1e3a8a; border-color: #60a5fa; }
+.t6-card.t3, .t6-hand-card.t3 { background: linear-gradient(155deg, #fef08a, #f59e0b); color: #451a03; border-color: #fde68a; }
+.t6-card.t5, .t6-hand-card.t5 { background: linear-gradient(155deg, #fb923c, #c2410c); color: #fffbeb; border-color: #fed7aa; }
+.t6-card.t7, .t6-hand-card.t7 { background: linear-gradient(155deg, #ef4444, #7f1d1d); color: #fef08a; border-color: #fde047; }
+
+.t6-c-num { font-family: var(--font-serif); font-size: 22px; font-weight: 900; line-height: 1; }
+.t6-c-bulls { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; line-height: 1; }
+.t6-c-cnt { font-size: 9.5px; font-weight: 800; opacity: 0.85; line-height: 1; }
+
+.t6-slot-empty {
+  height: 100%; max-height: 82px; min-height: 54px; border-radius: 10px;
+  border: 1.5px dashed rgba(251, 191, 36, 0.24); display: flex; align-items: center; justify-content: center;
+  color: rgba(251, 191, 36, 0.3); font-size: 16px; font-weight: 800;
+}
+.t6-slot-bust {
+  height: 100%; max-height: 82px; min-height: 54px; border-radius: 10px;
+  border: 1.5px dashed rgba(248, 113, 113, 0.6); background: rgba(153, 27, 27, 0.18);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fca5a5;
+}
+.t6-slot-bust span { font-size: 15px; font-weight: 900; line-height: 1; }
+.t6-slot-bust small { font-size: 10px; font-weight: 700; }
+
+.t6-res-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(251, 191, 36, 0.24);
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+.t6-res-lbl { color: #fef3c7; }
+.t6-res-lbl b { color: #fde047; }
+.t6-res-chip { background: rgba(255,255,255,0.08); padding: 2px 8px; border-radius: 999px; color: #f8fafc; }
+.t6-res-chip.bust { background: rgba(220, 38, 38, 0.32); border: 1px solid #f87171; color: #fecaca; }
+
+.t6-my-hand {
+  flex: 0 0 auto;
+  margin: 0 14px 10px;
+  background: rgba(28, 16, 8, 0.92);
+  border: 1.5px solid rgba(251, 191, 36, 0.34);
+  border-radius: 14px;
+  padding: 8px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.t6-hand-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.t6-mini-tip { font-size: 11px; color: var(--text-muted); }
+.t6-picked-badge { font-size: 12px; color: #a7f3d0; background: rgba(16,185,129,0.2); padding: 2px 10px; border-radius: 999px; border: 1px solid #34d399; }
+.t6-picked-badge.warn { color: #fecaca; background: rgba(220,38,38,0.24); border-color: #f87171; }
+.t6-hand-row { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
+.t6-hand-card {
+  position: relative;
+  min-height: 90px;
+  border-radius: 10px;
+  padding: 16px 3px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  border: 2px solid rgba(255,255,255,0.5);
+  font-family: inherit;
+  cursor: default;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.t6-hand-card.clickable { cursor: pointer; }
+.t6-hand-card.clickable:hover { transform: translateY(-4px); box-shadow: 0 8px 18px rgba(0,0,0,0.48); border-color: #fde047; }
+.t6-hand-card:disabled { opacity: 0.72; }
+.t6-risk {
+  position: absolute; top: 2px; left: 2px; right: 2px;
+  font-size: 9px; font-weight: 800; text-align: center; border-radius: 4px; padding: 1px 2px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.t6-risk.safe { background: rgba(16, 185, 129, 0.85); color: #022c22; }
+.t6-risk.warn { background: rgba(245, 158, 11, 0.92); color: #451a03; }
+.t6-risk.bust { background: rgba(220, 38, 38, 0.95); color: #fef08a; }
+.t6-risk.min  { background: rgba(124, 58, 237, 0.9); color: #ede9fe; }
+
+@media (max-width: 1023px) {
+  .t6-layout { flex: none; height: auto; min-height: auto; }
+  .t6-rows-board { flex: none; height: auto; min-height: auto; grid-template-rows: none; }
+  .t6-row { grid-template-columns: 1fr; gap: 5px; }
+  .t6-row-meta { flex-direction: row; align-items: center; gap: 8px; }
+  .t6-row-cards { gap: 4px; height: auto; }
+  .t6-card, .t6-slot-empty, .t6-slot-bust { min-height: 52px; }
+  .t6-c-num { font-size: 16px; }
+  .t6-my-hand { margin: 2px 10px 10px; }
+  .t6-hand-row { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .t6-hand-card { min-height: 82px; }
+}

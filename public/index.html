@@ -49,9 +49,13 @@
                 <strong>骷髅牌</strong>
                 <small>心理博弈 · 翻花避骷髅</small>
               </button>
-              <button type="button" class="game-pick-btn span-2" data-game-type="azul">
+              <button type="button" class="game-pick-btn" data-game-type="azul">
                 <strong>花砖物语</strong>
-                <small>高颜值瓷砖 · 连线得分 · 实时放置预演</small>
+                <small>釉面瓷砖 · 放置预演</small>
+              </button>
+              <button type="button" class="game-pick-btn" data-game-type="take6">
+                <strong>谁是牛头王</strong>
+                <small>暗出互坑 · 爆6吃牛</small>
               </button>
             </div>
             <div class="player-count-row" id="create-count-group">
@@ -73,7 +77,7 @@
         </div>
 
         <div class="lobby-footer">
-          <button type="button" id="btn-lobby-rules" class="btn-link">查看 5 款游戏速查规则</button>
+          <button type="button" id="btn-lobby-rules" class="btn-link">查看 6 款游戏速查规则</button>
           <span class="conn-dot-wrap"><span id="conn-dot" class="conn-dot"></span><span id="conn-text">连接中…</span></span>
         </div>
       </div>
@@ -101,6 +105,7 @@
         <button type="button" class="chip-btn small" data-wait-game="love-letter">情书</button>
         <button type="button" class="chip-btn small" data-wait-game="skull">骷髅牌</button>
         <button type="button" class="chip-btn small" data-wait-game="azul">花砖物语</button>
+        <button type="button" class="chip-btn small" data-wait-game="take6">谁是牛头王</button>
       </div>
 
       <div class="seats-grid" id="waiting-seats"></div>
@@ -262,6 +267,30 @@
     <footer id="az-opponents-row" class="az-opponents-row"></footer>
   </section>
 
+  <!-- 8. 谁是牛头王（暖木牧场风） -->
+  <section id="take6-screen" class="screen game-viewport t6-theme hidden">
+    <header class="topbar compact">
+      <div class="topbar-left">
+        <span class="mini-brand">谁是牛头王</span>
+        <span class="pill">房号 <strong id="t6-room-code">----</strong></span>
+        <span class="pill" id="t6-round-pill">第 1/10 回合</span>
+      </div>
+      <div class="topbar-center"><div id="t6-turn-indicator" class="turn-indicator">准备中…</div></div>
+      <div class="topbar-right">
+        <button type="button" data-open-log class="icon-btn">战报</button>
+        <button type="button" data-open-rules="take6" class="icon-btn">规则</button>
+        <button type="button" data-toggle-sound class="icon-btn sound-toggle-btn">音效开</button>
+        <button type="button" data-leave-ingame class="icon-btn danger">退出</button>
+      </div>
+    </header>
+    <div id="t6-players-bar" class="t6-players-bar"></div>
+    <main class="t6-layout">
+      <div id="t6-rows-board" class="t6-rows-board"></div>
+      <div id="t6-res-bar" class="t6-res-bar"></div>
+    </main>
+    <footer id="t6-my-hand" class="t6-my-hand"></footer>
+  </section>
+
   <!-- 共用战报侧栏 -->
   <aside id="log-drawer" class="log-drawer hidden">
     <div class="log-drawer-head">
@@ -323,6 +352,7 @@
         <button type="button" class="chip-btn small" data-rule-tab="love-letter">情书</button>
         <button type="button" class="chip-btn small" data-rule-tab="skull">骷髅牌</button>
         <button type="button" class="chip-btn small" data-rule-tab="azul">花砖物语</button>
+        <button type="button" class="chip-btn small" data-rule-tab="take6">谁是牛头王</button>
       </div>
       <div class="rules-content" id="rules-gem-merchant">
         <div class="rule-block"><h4>目标</h4><p>任意玩家达到 <strong>15 分</strong>触发最后一轮，拉平回合后总分高者胜（同分少卡胜）。</p></div>
@@ -358,6 +388,11 @@
       <div class="rules-content hidden" id="rules-azul">
         <div class="rule-block"><h4>目标</h4><p>挑同色釉面瓷砖填满 5 行图案线，每轮结束满行自动贴到 5×5 花砖墙；有人完成 <strong>1 条横行</strong>后终局结算。</p></div>
         <div class="rule-block"><h4>计分公式（举例一看就懂）</h4><ul><li><strong>孤立贴 1 块</strong>：+1 分。</li><li><strong>有横向或纵向相邻</strong>：按整条连线长度计分；<strong>横竖都有就相加</strong>（例如同时横连 2 块 + 竖连 2 块 = <strong>+4 分</strong>）。</li><li><strong>地板扣分</strong>：溢出砖和先手标记（-1）按 -1/-1/-2/-2/-2/-3/-3 扣分（总分最低 0 分）。</li><li><strong>终局奖励</strong>：每条完整横行 <strong>+2</strong>、完整竖列 <strong>+7</strong>、集齐 5 块同色 <strong>+10</strong>。</li></ul></div>
+      </div>
+      <div class="rules-content hidden" id="rules-take6">
+        <div class="rule-block"><h4>目标</h4><p>共 104 张数字牌（1–104），每人发 10 张打 10 回合。<strong>累计吃到牛头最少的人夺冠！</strong></p></div>
+        <div class="rule-block"><h4>每回合规则</h4><ol><li>所有人同时<strong>暗出 1 张牌</strong>，亮牌后按数字<strong>从小到大</strong>依次落位。</li><li>每张牌自动接到「末尾小于它、且<strong>差值最小</strong>」的那一排。</li><li>如果放上去成为该排 <strong>第 6 张</strong>，就<strong>吃掉前 5 张的牛头</strong>，自己的牌变成新排头！</li><li>如果比 4 排末尾都小，则由该玩家<strong>自选 1 排吃掉</strong>（界面会标出牛头最少的「推荐」排）。</li></ol></div>
+        <div class="rule-block"><h4>牛头数怎么算</h4><p>普通牌 <strong>1 牛</strong> · 5 的倍数 <strong>2 牛</strong> · 10 的倍数 <strong>3 牛</strong> · 11 的倍数 <strong>5 牛</strong> · 传奇 <strong>55 号 = 7 牛</strong>。</p></div>
       </div>
     </div>
   </div>

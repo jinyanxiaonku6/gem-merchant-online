@@ -16,6 +16,8 @@ const skullEngine = require('./src/skullEngine');
 const { chooseSkullAIAction: chooseSkullAI } = require('./src/skullAI');
 const azulEngine = require('./src/azulEngine');
 const { chooseAzulAIAction: chooseAzulAI } = require('./src/azulAI');
+const take6Engine = require('./src/take6Engine');
+const { chooseTake6AIAction: chooseTake6AI } = require('./src/take6AI');
 
 const GAMES = {
   'gem-merchant': { name: '宝石商人', engine: gemEngine, ai: chooseGemAI },
@@ -23,6 +25,7 @@ const GAMES = {
   'love-letter':  { name: '情书', engine: loveLetterEngine, ai: chooseLoveLetterAI },
   'skull':        { name: '骷髅牌', engine: skullEngine, ai: chooseSkullAI },
   'azul':         { name: '花砖物语', engine: azulEngine, ai: chooseAzulAI },
+  'take6':        { name: '谁是牛头王', engine: take6Engine, ai: chooseTake6AI },
 };
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -167,6 +170,36 @@ function scheduleNext(room) {
       const action = ai(room.game, p);
       if (action) runAndBroadcast(room, p.id, action);
     }, 600);
+    return;
+  }
+
+  if (gt === 'take6') {
+    if (room.game.phase === 'choose_row') {
+      const ch = room.game.players.find((p) => p.id === room.game.choosingPlayerId);
+      if (!ch || !ch.isAI) return;
+      room.aiTimer = setTimeout(() => {
+        room.aiTimer = null;
+        if (!room.game || room.game.phase !== 'choose_row') return;
+        const p = room.game.players.find((x) => x.id === room.game.choosingPlayerId);
+        if (!p || !p.isAI) return;
+        const act = ai(room.game, p);
+        if (act) runAndBroadcast(room, p.id, act);
+      }, 900);
+      return;
+    }
+    if (room.game.phase === 'pick') {
+      const pending = room.game.players.find((p) => p.isAI && !room.game.pendingPicks[p.id]);
+      if (!pending) return;
+      room.aiTimer = setTimeout(() => {
+        room.aiTimer = null;
+        if (!room.game || room.game.phase !== 'pick') return;
+        const p = room.game.players.find((x) => x.isAI && !room.game.pendingPicks[x.id]);
+        if (!p) return;
+        const act = ai(room.game, p);
+        if (act) runAndBroadcast(room, p.id, act);
+      }, 550);
+      return;
+    }
     return;
   }
 

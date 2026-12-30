@@ -5,6 +5,7 @@ import { renderForSaleScreen } from './forSaleUI.js';
 import { renderLoveLetterScreen } from './loveLetterUI.js';
 import { renderSkullScreen } from './skullUI.js';
 import { renderAzulScreen } from './azulUI.js';
+import { renderTake6Screen } from './take6UI.js';
 import { sound } from './sound.js';
 
 const STORAGE_KEY = 'gem_merchant_session_v1';
@@ -16,6 +17,7 @@ const GAME_NAMES = {
   'love-letter': '情书',
   'skull': '骷髅牌',
   'azul': '花砖物语',
+  'take6': '谁是牛头王',
 };
 
 const state = {
@@ -102,6 +104,7 @@ function showScreen(name) {
     'love-letter': 'loveletter-screen',
     skull: 'skull-screen',
     azul: 'azul-screen',
+    take6: 'take6-screen',
   };
   for (const [key, id] of Object.entries(map)) {
     $(id).classList.toggle('hidden', key !== name);
@@ -436,6 +439,7 @@ function openResultModal() {
     else if (gt === 'love-letter') { sub = `累计弃牌点数 ${r.discardSum}`; scoreText = `${r.tokens} 蜡封`; }
     else if (gt === 'skull') { sub = `${r.alive ? '存活' : '已淘汰'} · 余盘 ${r.discsLeft}`; scoreText = `${r.score} 胜`; }
     else if (gt === 'azul') { sub = `终局奖励 +${r.bonusPoints}（行${r.completedRows}/列${r.completedCols}/色${r.completedColors}）`; scoreText = `${r.score} 分`; }
+    else if (gt === 'take6') { sub = `共吃牌 ${r.takenCount} 张（牛头越少越棒）`; scoreText = `${r.bulls} 头牛`; }
     else { sub = `发展卡 ${r.cardPoints} 分(${r.cardsCount}张) · 贵族 ${r.noblePoints} 分(${r.noblesCount}位)`; scoreText = `${r.score} 分`; }
     return `<div class="rank-row ${r.rank === 1 ? 'winner' : ''}"><div class="rank-num">#${r.rank}</div><div><div class="rank-name">${esc(r.name)} ${r.id === state.youId ? '<span class="badge">我</span>' : ''} ${r.isAI ? '<span class="badge ai">AI</span>' : ''}</div><div class="rank-sub">${sub}</div></div><div class="rank-score">${scoreText}</div></div>`;
   }).join('');
@@ -461,10 +465,10 @@ function handleSoundEffects() {
     if (['noble', 'win_prop', 'sell_reveal', 'round_win', 'win_round', 'score'].includes(latest.type)) {
       sound.noble();
       if (['noble', 'win_prop', 'round_win', 'win_round'].includes(latest.type)) showBanner(latest.text);
-    } else if (['boom', 'elim', 'final'].includes(latest.type)) {
+    } else if (['boom', 'elim', 'final', 'warn'].includes(latest.type)) {
       sound.error();
       showBanner(latest.text);
-    } else if (['buy', 'draft', 'flip_ok'].includes(latest.type)) sound.buy();
+    } else if (['buy', 'draft', 'flip_ok', 'reveal'].includes(latest.type)) sound.buy();
     else if (['reserve', 'sell_pick', 'place'].includes(latest.type)) sound.reserve();
     else sound.chip();
   }
@@ -487,6 +491,7 @@ function renderActiveGame() {
   else if (gt === 'love-letter') renderLoveLetterScreen({ room: state.room, game: state.game, youId: state.youId, selectedCardId: state.llSelectedCardId, selectedTargetId: state.llSelectedTargetId, selectedGuess: state.llSelectedGuess });
   else if (gt === 'skull') renderSkullScreen({ room: state.room, game: state.game, youId: state.youId, customBid: state.skCustomBid, onCustomBidChange: (v) => { state.skCustomBid = v; } });
   else if (gt === 'azul') renderAzulScreen({ room: state.room, game: state.game, youId: state.youId, pick: state.azPick });
+  else if (gt === 'take6') renderTake6Screen({ room: state.room, game: state.game, youId: state.youId });
   else renderGemGame();
 }
 
@@ -749,6 +754,21 @@ function bindEvents() {
         color: p.color,
         targetRow: Number(rowBtn.dataset.azRow),
       }, () => { state.azPick = null; });
+    }
+  });
+
+  // 谁是牛头王
+  $('take6-screen').addEventListener('click', (e) => {
+    if (!state.room || state.room.gameType !== 'take6' || !state.game) return;
+    const pickBtn = e.target.closest('[data-t6-pick]');
+    if (pickBtn && !pickBtn.disabled) {
+      sound.chip();
+      return sendAction({ type: 'pick', value: Number(pickBtn.dataset.t6Pick) });
+    }
+    const rowBtn = e.target.closest('[data-t6-row]');
+    if (rowBtn && !rowBtn.disabled) {
+      sound.error();
+      return sendAction({ type: 'choose_row', rowIndex: Number(rowBtn.dataset.t6Row) });
     }
   });
 }

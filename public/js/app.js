@@ -588,7 +588,7 @@ function bindEvents() {
   $('btn-start-game').addEventListener('click', () => state.socket.emit('game:start', {}, (r) => { if (!r.ok) showToast(r.error, 'error'); }));
   $('waiting-seats').addEventListener('click', (e) => { const b = e.target.closest('[data-kick]'); if (b) state.socket.emit('room:removeMember', { memberId: b.dataset.kick }, (r) => { if (!r.ok) showToast(r.error, 'error'); }); });
 
-  const leaveRoom = () => state.socket.emit('room:leave', {}, () => { clearSession(); state.room = null; state.game = null; history.replaceState(null, '', '/'); showScreen('lobby'); });
+  const leaveRoom = () => state.socket.emit('room:leave', {}, () => { clearSession(); state.room = null; state.game = null; $('banner').classList.add('hidden'); history.replaceState(null, '', '/'); showScreen('lobby'); });
   $('btn-leave-room').addEventListener('click', leaveRoom);
 
   document.body.addEventListener('click', (e) => {

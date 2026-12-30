@@ -76,8 +76,8 @@ export function renderAzulScreen({ room, game, youId, pick }) {
   if (game.phase === 'finished') turnEl.textContent = '对局已结束';
   else if (isMyTurn) {
     turnEl.textContent = pick
-      ? `已选 ${pick.count} 块${TILE_NAMES[pick.color]}，请点右侧高亮图案行放入`
-      : '轮到你！先点左侧工坊/中央某色瓷砖';
+      ? `已选 ${pick.count} 块${TILE_NAMES[pick.color]}，请点高亮图案行放入`
+      : '轮到你！先点工坊/中央某色瓷砖';
   } else {
     turnEl.textContent = `轮到 ${active ? active.name : ''} 挑砖`;
   }

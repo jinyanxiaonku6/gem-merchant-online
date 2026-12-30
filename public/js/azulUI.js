@@ -178,9 +178,10 @@ export function renderAzulScreen({ room, game, youId, pick }) {
     </div>
     <div class="az-matrix">${rowsHtml}</div>
     <button type="button" class="az-floor-bar ${floorCanClick ? 'can-place' : ''}" ${floorCanClick ? 'data-az-row="-1"' : 'disabled'}>
-      <span class="az-floor-title">地板扣分区 ${floorCanClick ? '（点击直接丢此）' : ''}</span>
+      <span class="az-floor-title">地板扣分区 ${floorCanClick ? '（点此直接丢）' : '（溢出的砖/先手标记掉此扣分，最低0分）'}</span>
       <div class="az-floor-slots">${floorSlots}</div>
     </button>
+    <div class="az-score-cheat">计分：孤立 <b>+1</b> · 横/竖连线按整条长度累加 · 终局：整行 <b>+2</b> / 整列 <b>+7</b> / 集齐5同色 <b>+10</b></div>
   `;
 
   // 对手迷你墙预览

@@ -667,6 +667,21 @@ function bindEvents() {
   // 情书
   $('loveletter-screen').addEventListener('click', (e) => {
     if (!state.room || state.room.gameType !== 'love-letter' || !state.game) return;
+    const infoBtn = e.target.closest('[data-ll-info]');
+    if (infoBtn) {
+      const val = infoBtn.dataset.llInfo;
+      const defs = state.game.cardDefs;
+      const list = val === 'all' ? [1, 2, 3, 4, 5, 6, 7, 8] : [Number(val)];
+      const rows = list.map((v) => `
+        <div class="ll-modal-role-row">
+          <span class="ll-cheat-num">${v}</span>
+          <div><strong>${defs[v].name}</strong> <small class="muted">（全副 ${defs[v].count} 张 · 当前未见 ${state.game.remainingCounts[v] ?? 0} 张）</small><div class="ll-modal-role-desc">${defs[v].short}</div></div>
+        </div>
+      `).join('');
+      $('card-modal-body').innerHTML = `<h3>${val === 'all' ? '情书 · 8 种角色效果全览' : `角色说明 · ${val} ${defs[Number(val)].name}`}</h3><div class="ll-modal-roles">${rows}</div><div class="modal-actions"><button type="button" class="btn btn-gold" data-close="card-modal">知道了</button></div>`;
+      openModal('card-modal');
+      return;
+    }
     const cardBtn = e.target.closest('[data-ll-card]');
     if (cardBtn && !cardBtn.disabled) {
       state.llSelectedCardId = cardBtn.dataset.llCard;

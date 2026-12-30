@@ -1493,3 +1493,76 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
   .az-tile-btn svg { width: 22px; height: 22px; }
   .az-opp-card { flex-direction: column; align-items: stretch; }
 }
+
+/* ==================== 角色效果表 & 各游戏常驻速查条 ==================== */
+button.ll-track-chip { cursor: pointer; font-family: inherit; transition: border-color 0.14s ease, transform 0.12s ease; }
+button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px); }
+.ll-track-all-btn {
+  font-size: 10.5px; padding: 2px 8px; border-radius: 999px; cursor: pointer; font-family: inherit;
+  background: rgba(253, 224, 71, 0.18); border: 1px solid rgba(253, 224, 71, 0.55); color: #fde68a; font-weight: 700;
+}
+.ll-cheat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid rgba(251, 207, 232, 0.18);
+}
+.ll-cheat-item {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(251, 207, 232, 0.14);
+  border-radius: 8px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+.ll-cheat-item.zero { opacity: 0.4; }
+.ll-cheat-num {
+  width: 22px; height: 22px; border-radius: 50%; background: #881337; color: #fef3c7;
+  font-family: var(--font-serif); font-size: 12.5px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center;
+}
+.ll-cheat-body { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.ll-cheat-body b { font-size: 11.5px; color: #fde68a; }
+.ll-cheat-body small { font-size: 10.5px; color: #f5d0d9; }
+.ll-cheat-cnt { font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+.ll-guess-desc {
+  font-size: 12px; color: #fde68a; background: rgba(229, 190, 103, 0.14);
+  border: 1px solid rgba(229, 190, 103, 0.35); border-radius: 8px; padding: 5px 9px;
+}
+.ll-modal-roles { display: flex; flex-direction: column; gap: 7px; margin-top: 6px; }
+.ll-modal-role-row {
+  display: grid; grid-template-columns: 26px 1fr; gap: 9px; align-items: center;
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(212,175,95,0.22); border-radius: 10px; padding: 7px 10px; font-size: 13px;
+}
+.ll-modal-role-desc { font-size: 12px; color: #e2e8f0; margin-top: 2px; }
+
+.sk-guide-note { font-size: 11.5px; color: #e9d5ff; text-align: center; }
+.sk-guide-note b { color: #fde68a; }
+.sk-guide-inline { font-size: 11px; color: var(--text-muted); text-align: center; }
+
+.az-score-cheat, .fs-cheat-strip {
+  font-size: 11px;
+  color: #e0f2fe;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  border-radius: 8px;
+  padding: 4px 8px;
+  text-align: center;
+  line-height: 1.35;
+}
+.fs-cheat-strip { color: #fef3c7; border-color: rgba(229, 190, 103, 0.24); }
+.az-score-cheat b, .fs-cheat-strip b { color: #fde047; }
+
+.rules-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12.5px; }
+.rules-table th, .rules-table td { border: 1px solid rgba(212, 175, 95, 0.22); padding: 6px 8px; text-align: left; }
+.rules-table th { background: rgba(229, 190, 103, 0.14); color: var(--gold-bright); }
+.rules-table td:first-child, .rules-table th:first-child,
+.rules-table td:nth-child(3), .rules-table th:nth-child(3) { text-align: center; width: 42px; }
+
+@media (max-width: 720px) {
+  .ll-cheat-grid { grid-template-columns: 1fr; }
+}

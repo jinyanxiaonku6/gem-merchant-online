@@ -43,15 +43,15 @@ export function renderLoveLetterScreen({ room, game, youId, selectedCardId, sele
   else if (isMyTurn) turnEl.textContent = game.mustPlayCountess ? '你手握王室与伯爵夫人，必须打出「7 伯爵夫人」' : '轮到你了！点底部 1 张手牌打出';
   else turnEl.textContent = `轮到 ${active ? active.name : ''} 出牌`;
 
-  // 顶部记牌器（1–8 还剩几张）
+  // 顶部记牌器（1–8 还剩几张；点击任意角色可在弹窗查看完整效果）
   $('ll-tracker').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map((v) => {
     const left = game.remainingCounts[v] ?? 0;
     return `
-      <span class="ll-track-chip ${left === 0 ? 'zero' : ''}" title="${defs[v].name}：${defs[v].short}（未见剩余 ${left} 张）">
+      <button type="button" class="ll-track-chip ${left === 0 ? 'zero' : ''}" data-ll-info="${v}" title="点击查看：${defs[v].name} — ${defs[v].short}">
         <b>${v}</b>${defs[v].name}<i>${left}</i>
-      </span>
+      </button>
     `;
-  }).join('');
+  }).join('') + `<button type="button" class="ll-track-all-btn" data-ll-info="all">全角色效果表</button>`;
 
   // 对手区
   const myIdx = game.players.findIndex((p) => p.id === youId);
@@ -125,6 +125,10 @@ export function renderLoveLetterScreen({ room, game, youId, selectedCardId, sele
         ? `<div class="ll-pick-row"><span class="ll-pick-lbl">猜对方手牌：</span>${[2, 3, 4, 5, 6, 7, 8].map((v) => `<button type="button" class="chip-btn small ${selectedGuess === v ? 'active' : ''}" data-ll-guess="${v}">${v} ${defs[v].name}<em>(${game.remainingCounts[v] ?? 0})</em></button>`).join('')}</div>`
         : '';
 
+      const guessHintLine = needsGuessPick && selectedGuess
+        ? `<div class="ll-guess-desc">已选猜测：<strong>${selectedGuess} ${defs[selectedGuess].name}</strong> — ${defs[selectedGuess].short}</div>`
+        : '';
+
       actionPanel = `
         <div class="ll-play-panel">
           <div class="ll-play-head">
@@ -133,6 +137,7 @@ export function renderLoveLetterScreen({ room, game, youId, selectedCardId, sele
           </div>
           ${targetBtns}
           ${guessBtns}
+          ${guessHintLine}
           <div class="ll-play-actions">
             <button type="button" class="btn btn-outline small" id="ll-btn-cancel-card">取消重选</button>
             <button type="button" class="btn btn-gold" id="ll-btn-confirm-play" ${readyToPlay ? '' : 'disabled'}>确认打出「${selCard.value} ${def.name}」</button>
@@ -154,7 +159,23 @@ export function renderLoveLetterScreen({ room, game, youId, selectedCardId, sele
       ? `<div class="ll-secret-banner"><strong>私密情报 · ${esc(game.privateNotice.title)}：</strong>${esc(game.privateNotice.text)}</div>`
       : '';
 
-    stage.innerHTML = `${faceUpHtml}${noticeHtml}${actionPanel}`;
+    // 常驻 1–8 角色效果速查表（无需 hover，手机/电脑一眼看全每张牌的作用）
+    const cheatRows = [1, 2, 3, 4, 5, 6, 7, 8].map((v) => {
+      const left = game.remainingCounts[v] ?? 0;
+      return `
+        <div class="ll-cheat-item ${left === 0 ? 'zero' : ''}">
+          <span class="ll-cheat-num">${v}</span>
+          <span class="ll-cheat-body">
+            <b>${defs[v].name}</b>
+            <small>${defs[v].short}</small>
+          </span>
+          <span class="ll-cheat-cnt">剩${left}/${defs[v].count}</span>
+        </div>
+      `;
+    }).join('');
+    const cheatHtml = `<div class="ll-cheat-grid">${cheatRows}</div>`;
+
+    stage.innerHTML = `${faceUpHtml}${noticeHtml}${actionPanel}${cheatHtml}`;
   }
 
   // 底部我的控制台

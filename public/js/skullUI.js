@@ -125,6 +125,7 @@ export function renderSkullScreen({ room, game, youId, customBid, onCustomBidCha
             <button type="button" class="btn sk-btn-flower" data-sk-place="flower" ${me.handFlowers > 0 ? '' : 'disabled'}>${skullDiscSvg('flower', 28)} 放玫瑰 (${me.handFlowers})</button>
             <button type="button" class="btn sk-btn-skull" data-sk-place="skull" ${me.handSkulls > 0 ? '' : 'disabled'}>${skullDiscSvg('skull', 28)} 放骷髅 (${me.handSkulls})</button>
           </div>
+          <span class="sk-guide-note"><b>玫瑰</b> = 安全（方便自己翻） · <b>骷髅</b> = 陷阱（坑抢挑战的对手） · <b>赢 2 次挑战夺冠</b></span>
         </div>
       `;
     }
@@ -172,10 +173,11 @@ export function renderSkullScreen({ room, game, youId, customBid, onCustomBidCha
 
   $('sk-my-footer').innerHTML = `
     <div class="sk-my-pool">
-      <span>我的剩余手盘：</span>
+      <span>我的手盘：</span>
       <span class="sk-pool-pill">${skullDiscSvg('flower', 20)} 玫瑰 <b>${me.handFlowers ?? 0}</b>（总${me.poolFlowers ?? 0}）</span>
       <span class="sk-pool-pill">${skullDiscSvg('skull', 20)} 骷髅 <b>${me.handSkulls ?? 0}</b>（总${me.poolSkulls ?? 0}）</span>
       <span class="sk-pool-pill gold">胜场 <b>${me.score}/2</b></span>
+      <span class="sk-guide-inline">①暗放 → ②加垫/叫价 → ③先翻自己再翻别人（踩自己骷髅自选弃1盘，踩别人随机弃1盘）</span>
     </div>
   `;
 

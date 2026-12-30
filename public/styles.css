@@ -122,37 +122,34 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
 
 /* ==================== 1. 大厅 ==================== */
 .lobby-shell {
-  min-height: 100vh; max-width: 860px; margin: 0 auto; padding: 10px 18px;
+  min-height: 100vh; max-width: 940px; margin: 0 auto; padding: 10px 18px;
   display: flex; flex-direction: column; justify-content: center; gap: 10px;
 }
-.brand-gems { display: flex; justify-content: center; gap: 9px; margin-bottom: 6px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.45)); }
-.game-pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
-.game-pick-btn { padding: 7px 9px; }
 .brand-block { text-align: center; }
-.brand-gems { display: flex; justify-content: center; gap: 9px; margin-bottom: 10px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.45)); }
+.brand-gems { display: flex; justify-content: center; gap: 9px; margin-bottom: 6px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.45)); }
 .brand-title {
-  font-family: var(--font-serif); font-size: clamp(34px, 5vw, 48px); letter-spacing: 0.14em;
+  font-family: var(--font-serif); font-size: clamp(32px, 4.6vw, 44px); letter-spacing: 0.14em;
   background: linear-gradient(180deg, #fff6d1 0%, #e5be67 60%, #b58425 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.brand-subtitle { margin-top: 6px; color: var(--text-muted); font-size: 13.5px; letter-spacing: 0.06em; }
+.brand-subtitle { margin-top: 5px; color: var(--text-muted); font-size: 13px; letter-spacing: 0.06em; }
 
 .lobby-card {
   background: var(--panel); border: 1px solid var(--border); border-radius: 20px;
   padding: 13px 20px; box-shadow: var(--shadow-lg); backdrop-filter: blur(10px);
 }
 .field-group { margin-bottom: 9px; }
-.field-group label { display: block; font-size: 13px; color: var(--gold-bright); margin-bottom: 6px; font-weight: 600; }
+.field-group label { display: block; font-size: 13px; color: var(--gold-bright); margin-bottom: 5px; font-weight: 600; }
 
-.lobby-grid { display: grid; grid-template-columns: 1.25fr auto 0.9fr; gap: 18px; align-items: stretch; }
+.lobby-grid { display: grid; grid-template-columns: 1.55fr auto 0.85fr; gap: 16px; align-items: stretch; }
 .lobby-panel {
   background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(212, 175, 95, 0.18);
-  border-radius: 14px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;
+  border-radius: 14px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between;
 }
 .lobby-panel h2 { font-size: 16px; color: var(--gold-bright); margin-bottom: 4px; }
-.panel-desc { font-size: 12px; color: var(--text-muted); line-height: 1.45; margin-bottom: 12px; }
+.panel-desc { font-size: 12px; color: var(--text-muted); line-height: 1.45; margin-bottom: 10px; }
 
-.game-pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+.game-pick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
 .game-pick-btn.span-2 { grid-column: 1 / -1; }
 .wait-game-switch.wrap, .rules-tabs.wrap { flex-wrap: wrap; }
 .muted { color: var(--text-muted); font-size: 12px; }
@@ -2072,3 +2069,265 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
   color: #fde68a;
 }
 .rules-content ul ul { margin-top: 4px; }
+
+/* ==================== 11. 逃离绝命岛（深海火山亚特兰蒂斯） ==================== */
+.sv-theme {
+  background: radial-gradient(circle at 46% 35%, #0c3d59 0%, #062236 52%, #03121e 100%);
+}
+.sv-terrain-pill { display: inline-flex; gap: 5px; align-items: center; }
+.sv-terrain-pill b { color: #fde68a; }
+.sv-tier-now { color: #fde047; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+
+.sv-layout {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 278px;
+  gap: 10px;
+  padding: 8px 12px 10px;
+}
+.sv-board-area {
+  min-height: 0;
+  background: rgba(3, 18, 30, 0.72);
+  border: 1.5px solid rgba(56, 189, 248, 0.28);
+  border-radius: 15px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sv-board-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.sv-board-svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  max-width: 100%;
+  display: block;
+  user-select: none;
+}
+
+/* 六角格样式 */
+.sv-hex-cell polygon {
+  stroke: rgba(125, 211, 252, 0.22);
+  stroke-width: 1.2;
+  transition: fill 0.14s ease, stroke 0.14s ease, filter 0.14s ease;
+}
+.sv-hex-sea polygon      { fill: #0a3550; }
+.sv-hex-safe polygon     { fill: #0d7a55; stroke: #6ee7b7; stroke-width: 2; }
+.sv-hex-beach polygon    { fill: #e6c27a; stroke: #b45309; stroke-width: 1.3; }
+.sv-hex-forest polygon   { fill: #2f7d52; stroke: #14532d; stroke-width: 1.3; }
+.sv-hex-mountain polygon { fill: #5e5a57; stroke: #292524; stroke-width: 1.4; }
+
+.sv-hex-sinkable { cursor: pointer; }
+.sv-hex-sinkable polygon {
+  stroke: #fde047;
+  stroke-width: 2.6;
+  filter: drop-shadow(0 0 4px rgba(253, 224, 71, 0.55));
+}
+.sv-hex-sinkable:hover polygon { filter: brightness(1.14) drop-shadow(0 0 6px rgba(253, 224, 71, 0.85)); }
+
+.sv-dest-hit {
+  fill: rgba(56, 189, 248, 0.26);
+  stroke: #38bdf8;
+  stroke-width: 2.8;
+  cursor: pointer;
+}
+.sv-dest-hit.target-safe {
+  fill: rgba(52, 211, 153, 0.36);
+  stroke: #6ee7b7;
+  stroke-width: 3.2;
+}
+.sv-dest-hit.target-danger {
+  fill: rgba(244, 63, 94, 0.3);
+  stroke: #fb7185;
+  stroke-width: 2.8;
+}
+.sv-dest-hit:hover { fill-opacity: 0.55; }
+
+.sv-exp.clickable, .sv-boat.clickable, .sv-boat-pax.clickable, .sv-creature.selectable {
+  cursor: pointer;
+}
+.sv-exp.clickable:hover circle,
+.sv-boat.clickable:hover path,
+.sv-creature.selectable:hover circle {
+  filter: brightness(1.18);
+}
+
+/* 右侧控制台 */
+.sv-side-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+.sv-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 10px;
+  padding: 4px;
+}
+.sv-stepper span {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 4px 2px;
+  border-radius: 7px;
+}
+.sv-stepper span.on {
+  background: linear-gradient(135deg, #f2d480, #d4a644);
+  color: #1f1606;
+  font-weight: 800;
+}
+
+.sv-ctrl-box {
+  background: rgba(8, 30, 46, 0.9);
+  border: 1.5px solid rgba(56, 189, 248, 0.28);
+  border-radius: 12px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.sv-ctrl-box.mine {
+  border-color: #fde047;
+  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.16);
+}
+.sv-ctrl-msg { font-size: 12px; color: #e2e8f0; line-height: 1.4; }
+.sv-ctrl-msg b { color: #fde68a; }
+.sv-ctrl-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.sv-die-badge {
+  background: rgba(220, 38, 38, 0.24);
+  border: 1px solid #f87171;
+  color: #fecaca;
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 12.5px;
+  text-align: center;
+}
+.sv-die-badge b { color: #fde047; }
+.sv-event-chip {
+  font-size: 11.5px;
+  color: #bae6fd;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 7px;
+  padding: 4px 8px;
+}
+.sv-event-chip b { color: #fde68a; }
+
+.sv-hand-box {
+  background: rgba(6, 78, 59, 0.34);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  border-radius: 11px;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sv-sec-title { font-size: 11.5px; font-weight: 800; color: #a7f3d0; }
+.sv-hand-list { display: flex; flex-direction: column; gap: 5px; }
+.sv-hand-btn {
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  border-radius: 8px;
+  padding: 5px 8px;
+  color: #ecfdf5;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sv-hand-btn:hover:not(:disabled) { border-color: #fde047; background: rgba(16, 185, 129, 0.3); }
+.sv-hand-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.sv-hand-btn b { font-size: 12px; color: #fde68a; }
+.sv-hand-btn small { font-size: 10.5px; color: #d1fae5; line-height: 1.25; }
+
+.sv-players-list { display: flex; flex-direction: column; gap: 6px; }
+.sv-player-card {
+  background: rgba(8, 28, 44, 0.9);
+  border: 1.5px solid rgba(125, 211, 252, 0.22);
+  border-left: 4px solid var(--pc, #f59e0b);
+  border-radius: 10px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sv-player-card.active-turn { border-color: #fde047; border-left-color: var(--pc, #f59e0b); }
+.sv-pc-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sv-pc-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pc, #f59e0b); flex: 0 0 auto; }
+.sv-pc-name { font-size: 12.5px; font-weight: 800; color: #f8fafc; margin-right: auto; }
+.sv-pc-stats { display: flex; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--text-muted); }
+.sv-pc-stats b { color: #f8fafc; }
+
+.sv-legend-bar {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(125, 211, 252, 0.16);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 10.5px;
+  color: #bae6fd;
+}
+.sv-legend-bar b { color: #fde047; }
+
+@media (max-width: 1023px) {
+  .game-pick-grid { grid-template-columns: repeat(2, 1fr); }
+  .sv-layout {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    height: auto;
+    min-height: auto;
+    overflow: visible;
+    padding: 6px 8px 14px;
+  }
+  .sv-board-area {
+    flex: none;
+    height: auto;
+    min-height: auto;
+    padding: 6px;
+  }
+  .sv-board-wrap {
+    flex: none;
+    height: auto;
+    min-height: auto;
+    overflow: visible;
+  }
+  .sv-board-svg {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 592 / 424;
+  }
+  .sv-side-panel {
+    flex: none;
+    height: auto;
+    min-height: auto;
+    overflow: visible;
+  }
+  .sv-players-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+}
+@media (max-width: 480px) {
+  .sv-players-list { grid-template-columns: 1fr; }
+}

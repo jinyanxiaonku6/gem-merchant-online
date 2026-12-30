@@ -14,15 +14,18 @@ export function artSvg(artistId, size = 48) {
     gitter:  `<rect width="48" height="48" rx="6" fill="#052e20"/><path d="M0 16H48M0 32H48M16 0V48M32 0V48" stroke="#34d399" stroke-width="2.5"/><rect x="17" y="17" width="14" height="14" fill="#10b981"/><rect x="1" y="1" width="14" height="14" fill="#fde047"/>`,
     lite:    `<rect width="48" height="48" rx="6" fill="#451a03"/><circle cx="24" cy="24" r="15" fill="#f59e0b"/><circle cx="24" cy="24" r="9" fill="#fef08a"/><path d="M6 40L24 24L42 40Z" fill="#b45309"/>`,
   };
-  return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true">${map[artistId] || map.yoko}</svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true">${map[artistId] || map.lite}</svg>`;
 }
 
-function phaseActionLabel(phase) {
-  if (phase === 'play_card') return '选画上拍';
-  if (phase === 'double_pick') return '挑搭售画';
-  if (phase === 'set_fixed') return '定一口价';
-  if (phase === 'bid_fixed') return '决定是否买';
-  if (phase === 'bid_open' || phase === 'bid_once') return '报价中';
+function phaseActionLabel(game) {
+  if (game.phase === 'play_card') return '选画上拍';
+  if (game.phase === 'double_pick') {
+    const isSteal = game.lot && game.currentPlayerId !== game.lot.sellerId;
+    return isSteal ? '可接盘搭售' : '挑搭售画';
+  }
+  if (game.phase === 'set_fixed') return '定一口价';
+  if (game.phase === 'bid_fixed') return '决定是否买';
+  if (game.phase === 'bid_open' || game.phase === 'bid_once') return '报价中';
   return '行动中';
 }
 
@@ -37,7 +40,7 @@ function getPlayerStatusBadge(game, p) {
       : '<span class="ma-pbadge active">暗标中…</span>';
   }
   if (isAct) {
-    return `<span class="ma-pbadge active">${phaseActionLabel(game.phase)}</span>`;
+    return `<span class="ma-pbadge active">${phaseActionLabel(game)}</span>`;
   }
   if (lot && lot.playerBids && lot.playerBids[p.id]) {
     const info = lot.playerBids[p.id];
@@ -67,6 +70,7 @@ export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChang
     ? game.players.find((p) => p.id === game.lot.highestBidderId)
     : null;
   const aTypes = game.auctionTypes;
+  const isDoubleSteal = game.phase === 'double_pick' && game.lot && game.currentPlayerId !== game.lot.sellerId;
 
   $('ma-room-code').textContent = room.code;
   $('ma-season-pill').textContent = `第 ${game.season}/${game.totalSeasons} 季`;
@@ -76,14 +80,17 @@ export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChang
   turnEl.classList.toggle('mine', (isSealedPhase && !mySealedDone) || myTurn);
   if (game.phase === 'finished') turnEl.textContent = '4 季结算结束';
   else if (game.phase === 'play_card') turnEl.textContent = myTurn ? '轮到你出画发起拍卖' : `轮到 ${active ? active.name : ''} 出画`;
-  else if (game.phase === 'double_pick') turnEl.textContent = myTurn ? '双重拍卖：选第 2 张搭售或跳过' : `${active ? active.name : ''} 挑搭售画…`;
+  else if (game.phase === 'double_pick') {
+    if (isDoubleSteal) turnEl.textContent = myTurn ? '双重接盘：可搭售抢当卖家或放弃' : `征询 ${active ? active.name : ''} 是否接盘搭售…`;
+    else turnEl.textContent = myTurn ? '双重拍卖：搭售同画家画作或顺延征询' : `${active ? active.name : ''} 挑搭售画…`;
+  }
   else if (game.phase === 'set_fixed') turnEl.textContent = myTurn ? '请设定一口价' : `等待 ${active ? active.name : ''} 定一口价`;
   else if (game.phase === 'bid_fixed') turnEl.textContent = myTurn ? `一口价 $${game.lot.fixedPrice}k · 买下或放弃` : `轮到 ${active ? active.name : ''} 决定`;
   else if (game.phase === 'bid_sealed') turnEl.textContent = mySealedDone ? '你已暗标，等待其他人…' : '暗标竞拍 · 请秘密出价';
   else if (game.phase === 'bid_once') turnEl.textContent = myTurn ? '轮流一次 · 你的报价机会' : `轮到 ${active ? active.name : ''} 报价`;
   else if (game.phase === 'bid_open') turnEl.textContent = myTurn ? '公开竞价 · 请加价或放弃' : `轮到 ${active ? active.name : ''} 竞价`;
 
-  // 顶部画家实时看板（保留原好评设计 + 暂列前 3 预计加值角标）
+  // 顶部画家实时看板（官方左→右顺序：并列左侧优先，附暂列前 3 预计加值）
   const rankedArtists = game.artists
     .map((a, idx) => ({ id: a.id, cnt: game.seasonCounts[a.id] || 0, idx }))
     .sort((a, b) => (b.cnt !== a.cnt ? b.cnt - a.cnt : a.idx - b.idx));
@@ -106,7 +113,7 @@ export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChang
     `;
   }).join('');
 
-  // 对手栏（展示卖家标记 + 实时报价/状态 + 本季已购公开画作）
+  // 对手栏（展示卖家标记 + 实时报价/状态 + 本季已购公开画作；资金按官方屏风保密）
   const myIdx = game.players.findIndex((p) => p.id === youId);
   const opps = [];
   for (let i = 1; i < game.players.length; i++) opps.push(game.players[(myIdx + i) % game.players.length]);
@@ -128,28 +135,32 @@ export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChang
             ${isSeller ? '<span class="badge">卖家</span>' : ''}
             ${p.isAI ? '<span class="badge ai">AI</span>' : ''}
           </div>
-          ${badge || `<span class="muted">手牌 ${p.handCount}</span>`}
+          ${badge}
         </div>
         <div class="ma-opp-sub">
-          <span class="muted">手牌 ${p.handCount} 张</span>
+          <span class="muted">手牌 ${p.handCount} 张 · 资金屏风保密</span>
           <div class="ma-opp-gal">${galCounts || '<span class="muted">本季未购画</span>'}</div>
         </div>
       </div>
     `;
   }).join('');
 
-  // 上笔成交公开栏（含暗标全员亮价明细）
+  // 上笔成交公开栏（含暗标全员亮价明细 / 双重无人搭售免费收入）
   let lastSaleHtml = '';
   if (game.lastSale) {
     const s = game.lastSale;
     const titles = s.cards.map((c) => c.title).join(' + ');
-    const payText = s.selfBuy ? `自购付银行 $${s.amount}k` : `付给 ${esc(s.sellerName)} $${s.amount}k`;
+    const payText = s.freeKeep
+      ? '免费收下（$0k）'
+      : s.selfBuy
+        ? `自购付银行 $${s.amount}k`
+        : `付给 ${esc(s.sellerName)} $${s.amount}k`;
     const sealedText = s.sealedBreakdown
       ? `<span class="ma-sale-sealed">暗标：${s.sealedBreakdown.map((b) => `${esc(b.name)} $${b.amount}k`).join(' · ')}</span>`
       : '';
     lastSaleHtml = `
       <div class="ma-last-sale">
-        <span>上笔成交：<b>${esc(s.winnerName)}</b> 以 <b>$${s.amount}k</b> 拍得「${esc(titles)}」（${payText}）</span>
+        <span>上笔成交：<b>${esc(s.winnerName)}</b> ${s.freeKeep ? '收下' : `以 <b>$${s.amount}k</b> 拍得`}「${esc(titles)}」（${payText}）</span>
         ${sealedText}
       </div>
     `;
@@ -162,7 +173,7 @@ export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChang
     `;
   }
 
-  // 中央拍卖舞台（彻底移除长段口语规则，只呈现干净实时拍品、谁在拍、全场报价席）
+  // 中央拍卖舞台
   const stage = $('ma-stage');
   if (!game.lot) {
     stage.innerHTML = `
@@ -193,7 +204,6 @@ export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChang
       </div>
     `).join('');
 
-    // 全场各家实时叫价/状态公开横排
     const liveSeatsHtml = `
       <div class="ma-seat-strip">
         ${game.players.map((p) => {
@@ -217,11 +227,12 @@ export function renderModernArtScreen({ room, game, youId, bidAmount, onBidChang
 
     if (game.phase === 'double_pick' && myTurn) {
       const pairs = me.hand.filter((c) => c.artistId === game.lot.artistId && c.auctionType !== 'double');
+      const skipLabel = isDoubleSteal ? '放弃接盘' : '不搭售（顺延征询，无人接盘则免费白拿）';
       ctrlHtml = `
         <div class="ma-ctrl-box">
           <div class="ma-pair-row">
-            ${pairs.map((c) => `<button type="button" class="btn btn-gold small" data-ma-pair="${esc(c.id)}">搭售 ${esc(c.title)}（${aTypes[c.auctionType].name}）</button>`).join('')}
-            <button type="button" class="btn btn-outline small" id="ma-btn-skip-double">不搭售，单拍</button>
+            ${pairs.map((c) => `<button type="button" class="btn btn-gold small" data-ma-pair="${esc(c.id)}">${isDoubleSteal ? '接盘抢当卖家：' : '搭售 '}${esc(c.title)}（${aTypes[c.auctionType].name}）</button>`).join('')}
+            <button type="button" class="btn btn-outline small" id="ma-btn-skip-double">${skipLabel}</button>
           </div>
         </div>
       `;

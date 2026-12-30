@@ -1,11 +1,11 @@
 {
   "name": "fangcun-boardgame-hub",
   "version": "2.0.0",
-  "description": "方寸桌游局 — 宝石商人 / 房地产大亨 / 情书 / 骷髅牌 / 花砖物语 2-4 人在线联机桌游厅",
+  "description": "方寸桌游局 — 9 款经典 2-4 人在线联机桌游厅",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/gameEngine.test.js && node tests/forSaleEngine.test.js && node tests/loveLetterEngine.test.js && node tests/skullEngine.test.js && node tests/azulEngine.test.js && node tests/take6Engine.test.js && node tests/modernArtEngine.test.js && node tests/abracaEngine.test.js"
+    "test": "node tests/gameEngine.test.js && node tests/forSaleEngine.test.js && node tests/loveLetterEngine.test.js && node tests/skullEngine.test.js && node tests/azulEngine.test.js && node tests/take6Engine.test.js && node tests/modernArtEngine.test.js && node tests/abracaEngine.test.js && node tests/surviveEngine.test.js"
   },
   "engines": {
     "node": ">=20.0.0"

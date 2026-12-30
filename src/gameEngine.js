@@ -292,6 +292,7 @@ function checkNoblesAndProceed(game) {
 }
 
 function afterPrimaryAction(game) {
+  game.consecutivePasses = 0;
   const player = game.players[game.currentPlayerIndex];
   const total = totalTokens(player.tokens);
   if (total > MAX_TOKENS) {
@@ -576,6 +577,21 @@ function applyAction(game, playerId, action) {
       { playerId: current.id, cardId: card.id }
     );
     afterPrimaryAction(game);
+    return { ok: true };
+  }
+
+  if (action.type === 'pass') {
+    const anyBank = GEM_COLORS.some((c) => game.bank[c] > 0);
+    if (anyBank && current.reserved.length < MAX_RESERVED) {
+      return { ok: false, error: '当前仍有可执行行动，无需跳过' };
+    }
+    game.consecutivePasses = (game.consecutivePasses || 0) + 1;
+    addLog(game, 'system', `${current.name} 无合法行动可做，跳过本回合。`, { playerId: current.id });
+    if (game.consecutivePasses >= game.players.length) {
+      finalizeGame(game);
+      return { ok: true };
+    }
+    advanceTurn(game);
     return { ok: true };
   }
 

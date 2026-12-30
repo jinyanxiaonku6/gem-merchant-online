@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>方寸桌游局 · 2–4 人在线联机桌游厅</title>
-  <meta name="description" content="方寸桌游局：内置《宝石商人》《房地产大亨》《情书》《骷髅牌》《花砖物语》5 款经典 2–4 人联机桌游，桌面一屏免翻页，手机端顺畅易点，支持 AI 陪玩与断线重连。" />
+  <meta name="description" content="方寸桌游局：内置《宝石商人》《房地产大亨》《情书》《骷髅牌》《花砖物语》《谁是牛头王》《现代艺术》《出包魔法师》《逃离绝命岛》9 款经典 2–4 人联机桌游，桌面一屏免翻页，手机端顺畅易点，支持 AI 陪玩与断线重连。" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -65,6 +65,10 @@
                 <strong>出包魔法师</strong>
                 <small>盲石推理 · 连锁互炸</small>
               </button>
+              <button type="button" class="game-pick-btn" data-game-type="survive">
+                <strong>逃离绝命岛</strong>
+                <small>沉岛抢船 · 海怪互坑</small>
+              </button>
             </div>
             <div class="player-count-row" id="create-count-group">
               <button type="button" class="chip-btn" data-count="2">2 人局</button>
@@ -85,7 +89,7 @@
         </div>
 
         <div class="lobby-footer">
-          <button type="button" id="btn-lobby-rules" class="btn-link">查看 8 款游戏速查规则</button>
+          <button type="button" id="btn-lobby-rules" class="btn-link">查看 9 款游戏速查规则</button>
           <span class="conn-dot-wrap"><span id="conn-dot" class="conn-dot"></span><span id="conn-text">连接中…</span></span>
         </div>
       </div>
@@ -116,6 +120,7 @@
         <button type="button" class="chip-btn small" data-wait-game="take6">谁是牛头王</button>
         <button type="button" class="chip-btn small" data-wait-game="modern-art">现代艺术</button>
         <button type="button" class="chip-btn small" data-wait-game="abraca">出包魔法师</button>
+        <button type="button" class="chip-btn small" data-wait-game="survive">逃离绝命岛</button>
       </div>
 
       <div class="seats-grid" id="waiting-seats"></div>
@@ -348,6 +353,32 @@
     <footer id="ab-my-dashboard" class="ab-my-dashboard"></footer>
   </section>
 
+  <!-- 11. 逃离绝命岛（深海火山亚特兰蒂斯） -->
+  <section id="survive-screen" class="screen game-viewport sv-theme hidden">
+    <header class="topbar compact">
+      <div class="topbar-left">
+        <span class="mini-brand">逃离绝命岛</span>
+        <span class="pill">房号 <strong id="sv-room-code">----</strong></span>
+        <span class="pill" id="sv-round-pill">第 1 轮</span>
+        <span class="pill sv-terrain-pill" id="sv-terrain-pill">沙滩 16 · 森林 16 · 山脉 8</span>
+      </div>
+      <div class="topbar-center"><div id="sv-turn-indicator" class="turn-indicator">准备中…</div></div>
+      <div class="topbar-right">
+        <button type="button" data-open-log class="icon-btn">战报</button>
+        <button type="button" data-open-rules="survive" class="icon-btn">规则</button>
+        <button type="button" data-toggle-sound class="icon-btn sound-toggle-btn">音效开</button>
+        <button type="button" data-leave-ingame class="icon-btn danger">退出</button>
+      </div>
+    </header>
+    <main class="sv-layout">
+      <div class="sv-board-area">
+        <div id="sv-board-wrap" class="sv-board-wrap"></div>
+        <div id="sv-live-feed" class="live-feed-line"></div>
+      </div>
+      <aside id="sv-side-panel" class="sv-side-panel"></aside>
+    </main>
+  </section>
+
   <!-- 共用战报侧栏 -->
   <aside id="log-drawer" class="log-drawer hidden">
     <div class="log-drawer-head">
@@ -421,6 +452,7 @@
         <button type="button" class="chip-btn small" data-rule-tab="take6">谁是牛头王</button>
         <button type="button" class="chip-btn small" data-rule-tab="modern-art">现代艺术</button>
         <button type="button" class="chip-btn small" data-rule-tab="abraca">出包魔法师</button>
+        <button type="button" class="chip-btn small" data-rule-tab="survive">逃离绝命岛</button>
       </div>
       <div class="rules-content" id="rules-body"></div>
     </div>

@@ -227,7 +227,7 @@ function chooseAIAction(game, player) {
     }
   }
 
-  return null;
+  return { type: 'pass' };
 }
 
 module.exports = { chooseAIAction };

@@ -4,7 +4,7 @@ const crypto = require('crypto');
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const AI_NAMES = ['达·芬奇', '米开朗基罗', '拉斐尔', '波提切利', '美第奇管家'];
-const VALID_GAMES = ['gem-merchant', 'for-sale', 'love-letter', 'skull', 'azul', 'take6', 'modern-art', 'abraca'];
+const VALID_GAMES = ['gem-merchant', 'for-sale', 'love-letter', 'skull', 'azul', 'take6', 'modern-art', 'abraca', 'survive'];
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000; // 6 小时无活动清理
 
 class RoomManager {

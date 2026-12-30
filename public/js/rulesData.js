@@ -1,6 +1,6 @@
 'use strict';
 
-// 全部 8 款游戏的「简略版」与「正式详规版」规则数据（严格对齐服务端引擎逻辑）
+// 全部 9 款游戏的「简略版」与「正式详规版」规则数据（严格对齐服务端引擎逻辑与官方规则书）
 export const RULES_DATA = {
   'gem-merchant': {
     name: '宝石商人',
@@ -315,44 +315,45 @@ export const RULES_DATA = {
     brief: `
       <div class="rule-block">
         <h4>一句话玩法</h4>
-        <p>每人开局 <strong>$100k</strong>，打 <strong>4 季</strong>。轮流当卖家上拍画作，<strong>哪位画家本季卖得多就能涨价变现</strong>，4 季后现金最多者胜。</p>
+        <p>每人开局 <strong>$100k</strong>（<strong>按官方屏风规则全程保密</strong>），打 <strong>4 季</strong>。轮流当卖家上拍画作，<strong>哪位画家本季摆得多就能涨价变现</strong>，4 季后总现金最多者胜。</p>
       </div>
       <div class="rule-block">
         <h4>核心机制速记</h4>
         <ul>
-          <li><strong>5 种拍卖</strong>：公开竞价 / 轮流一次 / 暗标竞拍 / 一口价 / 双重拍卖（同画家打包）。</li>
+          <li><strong>5 种拍卖</strong>：公开竞价 / 轮流一次 / 暗标竞拍 / 一口价 / 双重拍卖（可顺时针接盘抢当卖家，无人搭售则原卖家免费白拿）。</li>
           <li><strong>资金流向</strong>：别人拍走钱给卖家；<strong>卖家自己拍下则付给银行</strong>。</li>
-          <li><strong>结季与估值</strong>：任意画家本季摆出<strong>第 5 张画</strong>立即结季！前三名分别 <strong>+$30k / +$20k / +$10k</strong>（累加前季身价），未进前三本季废纸 <strong>$0k</strong>。</li>
+          <li><strong>结季与估值</strong>：任意画家本季摆出<strong>第 5 张画</strong>不拍卖并立即结季！前三名分别 <strong>+$30k / +$20k / +$10k</strong>（累加前季身价），未进前三本季废纸 <strong>$0k</strong>。</li>
         </ul>
       </div>
     `,
     detailed: `
       <div class="rule-block">
-        <h4>一、画作分布与开局（70 张 · 4 季）</h4>
+        <h4>一、画作分布、资金保密与发牌（70 张 · 4 季）</h4>
         <ul>
-          <li><strong>5 位画家（按并列优先级从左到右）</strong>：青鸟 Yoko (12张)、幽蓝 Krypto (13张)、绯影 Cristin (14张)、翠格 Gitter (15张)、炽金 Lite (16张)。</li>
-          <li><strong>发牌数量</strong>：每人初始现金 <strong>$100k</strong>。4 人局第 1–4 季分别发 9/4/4/0 张；3 人局 10/6/6/0 张；2 人局 12/6/6/0 张（未打完的手牌保留至下季）。</li>
+          <li><strong>官方 5 位画家顺序（从左到右：并列时靠左优先，因此靠左画作更少以平衡）</strong>：炽金 Lite (12张)、青鸟 Yoko (13张)、绯影 Cristin (14张)、翠格 Gitter (15张)、幽蓝 Krypto (16张)，共 70 张。</li>
+          <li><strong>资金保密（官方屏风规则）</strong>：每人初始现金 <strong>$100k</strong>，按官方规则藏于画廊屏风后，<strong>对局中仅本人可见</strong>，第 4 季结算终局时全员公开比拼总资产。</li>
+          <li><strong>官方发牌数</strong>：4 人局第 1–4 季分别发 <strong>9 / 4 / 4 / 0</strong> 张；3 人局 <strong>10 / 6 / 6 / 0</strong> 张（完全对齐官方规则；2 人局为联机扩展适配 12 / 6 / 6 / 0 张）。上季未打完的手牌保留至下季，第 4 季不补发新牌。</li>
         </ul>
       </div>
       <div class="rule-block">
-        <h4>二、5 种拍卖方式完整规则</h4>
+        <h4>二、5 种拍卖方式完整规则（严格对齐官方规则书）</h4>
         <table class="rules-table">
           <thead><tr><th>方式</th><th>规则详解</th></tr></thead>
           <tbody>
-            <tr><td>公开竞价</td><td>从卖家下家起轮流加价或暂不跟价；有人加价后其余人可重新跟价，直至其余全员放弃，最高价者得</td></tr>
-            <tr><td>轮流一次</td><td>从卖家下家起顺时针每人仅有 <strong>1 次</strong>加价或放弃机会，<strong>卖家最后表态</strong>（可加 $1k 截胡自购或放弃让最高价者买走）</td></tr>
-            <tr><td>暗标竞拍</td><td>所有玩家（含卖家）同时秘密写价（可填 $0k），亮价后最高者得；若平手，<strong>离卖家顺时针更近者（卖家本人最优先）</strong>胜出</td></tr>
-            <tr><td>一口价</td><td>卖家设定价格（不可超过自身现金），顺时针依次表态买下或放弃；第一位同意者买走，若无人买则<strong>卖家须按定价付给银行自购</strong></td></tr>
-            <tr><td>双重拍卖</td><td>卖家可从手牌追加 1 张<strong>同画家的非双重画作</strong>打包一起拍，并按第 2 张的拍卖方式执行；若不搭售或无同画家牌则单张按公开竞价</td></tr>
+            <tr><td>公开竞价</td><td>从卖家下家起顺时针自由加价或暂不跟价；有人加价后其余人可重新跟价，直至其余全员放弃；若所有对手均未出价，卖家免费（$0k）收下</td></tr>
+            <tr><td>轮流一次</td><td>从卖家下家起顺时针每人仅有 <strong>1 次</strong>加价或放弃机会，<strong>卖家最后拍板</strong>（可加价自购付银行，或放弃让最高价者买走；无人出价则卖家免费收下）</td></tr>
+            <tr><td>暗标竞拍</td><td>所有玩家（含卖家）同时秘密出价（可出 $0k），亮价后最高者得；若平手，<strong>卖家本人最优先，其次离卖家顺时针更近者</strong>胜出</td></tr>
+            <tr><td>一口价</td><td>卖家设定定价（不可超过自身现金），顺时针依次表态买下或放弃；第一位买下者付款给卖家，若全员放弃则<strong>卖家须按定价付给银行自购</strong></td></tr>
+            <tr><td>双重拍卖</td><td>原出牌者可从手牌追加 1 张<strong>同画家的非双重画作</strong>打包一起拍（按第 2 张的拍卖方式执行）。若原出牌者不搭售或无匹配牌，则<strong>顺时针征询其他玩家</strong>：首位搭出同画家非双重画作者<strong>抢任本轮卖家并收取全部货款</strong>；若绕桌一周无人搭售，则<strong>原出牌者免费（$0k）直接收下该画</strong>！</td></tr>
           </tbody>
         </table>
       </div>
       <div class="rule-block">
-        <h4>三、季末结算与累加身价</h4>
+        <h4>三、第 5 张结季与累加身价</h4>
         <ul>
-          <li>每摆出 1 张画，该画家本季计数 +1；<strong>一旦某画家本季计数达到 5</strong>，该第 5 张画不再拍卖，本季<strong>立即结束并结算</strong>（若所有玩家手牌打光也会结季）。</li>
-          <li>按本季卖出张数排名前 3 的画家分别获得 <strong>+$30k / +$20k / +$10k</strong> 并永久累加到其累计身价上（张数并列时，画家栏靠左者排前）。</li>
-          <li>本季<strong>进入前 3</strong> 的画家，所有玩家手里该画家已购画作每张按<strong>「当前累计总身价」</strong>兑现现金；<strong>未进前 3</strong> 的画家本季每张价值 <strong>$0k</strong>（即使前几季曾涨过价！）。结算后清空本季已购画作，4 季打完现金最多者夺冠。</li>
+          <li>每摆出 1 张画，该画家本季计数 +1；<strong>一旦某画家本季计数达到 5</strong>（包括双重拍卖搭出的第 5 张），<strong>触发结季的那 1 张（或双重拍卖的 2 张）均不予拍卖、无人购得</strong>，但计入该画家本季排名张数，本季<strong>立即结算</strong>（若所有玩家手牌打光也会结季）。</li>
+          <li>按本季摆出张数排名前 3 的画家分别获得 <strong>+$30k / +$20k / +$10k</strong> 并永久累加至累计身价（张数并列时，画家栏靠左者排前）。</li>
+          <li>本季<strong>进入前 3</strong> 的画家，各玩家手里已购的该画家画作每张按<strong>「当前累计总身价」</strong>向银行兑现；<strong>未进前 3</strong> 的画家本季每张价值 <strong>$0k</strong>（即使前几季曾涨过价）。结季后清空已购画作，下季由<strong>打出第 5 张画的玩家的下家</strong>先手；4 季打完总现金最多者夺冠。</li>
         </ul>
       </div>
     `,
@@ -407,6 +408,59 @@ export const RULES_DATA = {
           <li>一旦喊出自己手里没有的法术即<strong>出包自爆 -1 血</strong>，立即终止回合（若未阵亡则补满 5 石轮到下家）。</li>
           <li><strong>小局结算</strong>：有玩家清光 5 石 → 该玩家 <strong>+3 分</strong>；有玩家血量归 0 → 造成致命一击者（若自爆阵亡则算下家）<strong>+3 分</strong>，其他存活者各 <strong>+1 分</strong>；随后所有人再各自加上本局收藏的秘密石数量。任一玩家达到 <strong>8 分</strong> 立即夺冠！</li>
         </ul>
+      </div>
+    `,
+  },
+
+  survive: {
+    name: '逃离绝命岛',
+    subtitle: 'Survive: Escape from Atlantis · 2–4 人 · 沉岛互坑求生',
+    brief: `
+      <div class="rule-block">
+        <h4>一句话玩法</h4>
+        <p>亚特兰蒂斯正在沉没！你率领 <strong>10 名不同分值（1–6分）</strong>的探险者，抢船奔向<strong>四角安全岛</strong>，同时沉掉对手脚下的海岛、驱动海怪互坑；<strong>火山一喷发立刻终局</strong>，已获救探险者总分最高者胜！</p>
+      </div>
+      <div class="rule-block">
+        <h4>每回合固定 3 步</h4>
+        <ol>
+          <li><strong>移动 3 步</strong>（可选先打 1 张秘宝手牌）：陆地步行 / 登船 / 划船 / 游泳（游泳者默认每回合最多游 1 格）；登上四角安全岛即永久获救。</li>
+          <li><strong>沉没 1 块海岛</strong>：必须严格按 <strong>沙滩 → 森林 → 山脉</strong> 顺序沉没，翻开背面触发救生船、海怪、大漩涡、秘宝或<strong>火山爆发终局</strong>。</li>
+          <li><strong>海怪骰出击</strong>：自动掷骰移动 1 只对应海怪——<strong>鲨鱼(2格)吃泳者 · 鲸鱼(3格)撞翻船 · 海蛇(1格)毁船吃人全灭</strong>！</li>
+        </ol>
+      </div>
+    `,
+    detailed: `
+      <div class="rule-block">
+        <h4>一、海岛配件与开局设置</h4>
+        <ul>
+          <li><strong>40 块六角海岛板块</strong>：<strong>16 沙滩</strong>、<strong>16 森林</strong>、<strong>8 山脉</strong>（随机铺满亚特兰蒂斯岛屿），其中 1 块山脉背面藏着<strong>火山爆发</strong>终局触发器。</li>
+          <li><strong>4 座四角安全岛 & 5 条海蛇</strong>：西北/东北/西南/东南四角为安全岛；中央海湾与四向航道初始共有 5 条海蛇巡游。</li>
+          <li><strong>10 名探险者（每人总计 28 分）</strong>：分值分布为 <code>1×3, 2×2, 3×2, 4×1, 5×1, 6×1</code>。为免去线上开局 40 次布放点击，系统自动将全员探险者分散落位岛屿并在海岸配发每人 2 艘空船；<strong>仅本人可见己方探险者分值，对手分值全程严格隐藏至终局</strong>。</li>
+        </ul>
+      </div>
+      <div class="rule-block">
+        <h4>二、回合 3 阶段完整规则</h4>
+        <ol>
+          <li><strong>移动阶段（共 3 点移动力 + 可选 1 张绿色秘宝手牌）</strong>：
+            <ul>
+              <li><strong>陆地与登船</strong>：探险者在陆地移动、跨入相邻海域或直接登上相邻空位船均耗 1 步。每艘船最多载 <strong>3 人</strong>。</li>
+              <li><strong>船只控制权</strong>：空船不可移动；船上有探险者时，只有<strong>船上人数最多（或并列最多）</strong>的玩家可消耗移动力划船（每移 1 格海域耗 1 步，全船乘员随船移动）。</li>
+              <li><strong>游泳限制</strong>：落水游泳者默认每回合最多游动 <strong>1 格</strong>，且不可再爬回下沉中的岛屿；相邻安全岛耗 1 步即可登岛永久获救（船上探险者亦可在安全岛旁耗 1 步直接登岛）。</li>
+            </ul>
+          </li>
+          <li><strong>沉岛阶段（严格层级顺序）</strong>：
+            <ul>
+              <li>场上仍有<strong>沙滩</strong>时只能沉沙滩；沙滩全沉后沉<strong>森林</strong>；森林全沉后沉<strong>山脉</strong>。岛上探险者随沉没直接落水变为游泳者。</li>
+              <li><strong>即时背面事件</strong>：<strong>火山爆发</strong>（立即终局计分）、<strong>大漩涡</strong>（清空该格与所有相邻海域格内全部船、人、海怪）、<strong>发现救生船</strong>（生成新船且格内最多 3 名落水者自动登船）、<strong>鲨鱼/鲸鱼现身</strong>（生成并立刻触发攻击）。</li>
+              <li><strong>绿色秘宝板块</strong>：暗藏入手，可在后续自己回合的移动阶段打出（每回合限 1 张），含海豚护送(+3步)、顺风扬帆(+2步且游泳+1格)、驱使鲨鱼/鲸鱼、海怪退散等。</li>
+            </ul>
+          </li>
+          <li><strong>海怪骰阶段</strong>：自动掷出 6 面海怪骰（鲨鱼/鲸鱼/海蛇各占 1/3），选择 1 只对应海怪移动——<strong>鲨鱼（最多 2 格）</strong>吞噬同格全部游泳者但不伤船；<strong>鲸鱼（最多 3 格）</strong>撞翻同格船只使乘员落水但不吃人；<strong>海蛇（最多 1 格）</strong>毁船并吞噬全部乘员与游泳者。若海域无对应可移动海怪则自动跳过。</li>
+        </ol>
+      </div>
+      <div class="rule-block">
+        <h4>三、终局触发与计分裁定</h4>
+        <p>当任意山脉翻出<strong>火山爆发</strong>，或场上所有探险者均已获救/遇难时，游戏<strong>立刻结束</strong>（尚未登上安全岛的探险者全部计 0 分）。累计各自<strong>已获救探险者的分值总和</strong>，总分最高者夺冠；若平分，则<strong>获救人数更多</strong>者胜。</p>
       </div>
     `,
   },

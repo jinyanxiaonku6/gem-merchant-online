@@ -4,10 +4,10 @@ function estPaintingValue(game, artistId, countAdd = 1) {
   const base = game.artistValues[artistId] || 0;
   const curCnt = game.seasonCounts[artistId] || 0;
   const projected = curCnt + countAdd;
-  if (projected >= 4) return base + 25;
-  if (projected >= 3) return base + 18;
-  if (projected >= 2) return base + 10;
-  return Math.max(4, base + 6);
+  if (projected >= 4) return base + 26;
+  if (projected >= 3) return base + 19;
+  if (projected >= 2) return base + 11;
+  return Math.max(5, base + 6);
 }
 
 function chooseModernArtAIAction(game, player) {
@@ -20,8 +20,19 @@ function chooseModernArtAIAction(game, player) {
 
   if (game.phase === 'double_pick') {
     const pair = player.hand.find((c) => c.artistId === game.lot.artistId && c.auctionType !== 'double');
-    if (pair) return { type: 'pair_double', cardId: pair.id };
-    return { type: 'skip_double' };
+    if (!pair) return { type: 'skip_double' };
+    // 若是原出牌者：如果本季该画家热门则搭售赚双份，否则有机会尝试赌无人搭售免费白拿（35% 试探）
+    const isOrig = player.id === game.lot.sellerId;
+    const cnt = game.seasonCounts[game.lot.artistId] || 0;
+    if (isOrig && cnt <= 1 && Math.random() < 0.35) {
+      return { type: 'skip_double' };
+    }
+    // 若是顺时针接盘者：抢当卖家收双份钱通常很赚（除非会帮对手收第5张结季且自己没画）
+    if (!isOrig && cnt === 4) {
+      const myOwned = player.gallery.filter((c) => c.artistId === game.lot.artistId).length;
+      if (myOwned === 0) return { type: 'skip_double' };
+    }
+    return { type: 'pair_double', cardId: pair.id };
   }
 
   const lotValue = game.lot
@@ -30,7 +41,7 @@ function chooseModernArtAIAction(game, player) {
   const maxWilling = Math.min(player.cash, Math.max(1, Math.round(lotValue * (0.62 + Math.random() * 0.25))));
 
   if (game.phase === 'set_fixed') {
-    const price = Math.min(player.cash, Math.max(5, Math.round(lotValue * 0.72)));
+    const price = Math.min(player.cash, Math.max(Math.min(5, player.cash), Math.round(lotValue * 0.72)));
     return { type: 'set_fixed', price };
   }
 

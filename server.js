@@ -22,6 +22,8 @@ const modernArtEngine = require('./src/modernArtEngine');
 const { chooseModernArtAIAction: chooseModernArtAI } = require('./src/modernArtAI');
 const abracaEngine = require('./src/abracaEngine');
 const { chooseAbracaAIAction: chooseAbracaAI } = require('./src/abracaAI');
+const surviveEngine = require('./src/surviveEngine');
+const { chooseSurviveAIAction: chooseSurviveAI } = require('./src/surviveAI');
 
 const GAMES = {
   'gem-merchant': { name: '宝石商人', engine: gemEngine, ai: chooseGemAI },
@@ -32,6 +34,7 @@ const GAMES = {
   'take6':        { name: '谁是牛头王', engine: take6Engine, ai: chooseTake6AI },
   'modern-art':   { name: '现代艺术', engine: modernArtEngine, ai: chooseModernArtAI },
   'abraca':       { name: '出包魔法师', engine: abracaEngine, ai: chooseAbracaAI },
+  'survive':      { name: '逃离绝命岛', engine: surviveEngine, ai: chooseSurviveAI },
 };
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -239,7 +242,7 @@ function scheduleNext(room) {
   const current = room.game.players[room.game.currentPlayerIndex];
   if (!current || !current.isAI) return;
 
-  const delay = gt === 'skull' ? 950 : gt === 'love-letter' ? 1050 : gt === 'azul' ? 850 : 880;
+  const delay = gt === 'survive' ? 680 : gt === 'skull' ? 950 : gt === 'love-letter' ? 1050 : gt === 'azul' ? 850 : 880;
   room.aiTimer = setTimeout(() => {
     room.aiTimer = null;
     if (!room.game || room.game.phase === 'finished') return;

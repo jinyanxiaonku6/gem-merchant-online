@@ -1,11 +1,12 @@
 'use strict';
 
+// 官方 70 张画作顺序（从左到右：并列时靠左优先，因此靠左画作张数更少以平衡）
 const ARTISTS = [
-  { id: 'yoko',    name: '青鸟 Yoko',    count: 12, color: '#3b82f6' },
-  { id: 'krypto',  name: '幽蓝 Krypto',  count: 13, color: '#a855f7' },
-  { id: 'cristin', name: '绯影 Cristin', count: 14, color: '#ef4444' },
-  { id: 'gitter',  name: '翠格 Gitter',  count: 15, color: '#10b981' },
-  { id: 'lite',    name: '炽金 Lite',    count: 16, color: '#f59e0b' },
+  { id: 'lite',    name: '炽金 Lite',    count: 12, color: '#f59e0b', dist: { open: 3, once: 3, sealed: 2, fixed: 2, double: 2 } },
+  { id: 'yoko',    name: '青鸟 Yoko',    count: 13, color: '#3b82f6', dist: { open: 3, once: 3, sealed: 3, fixed: 2, double: 2 } },
+  { id: 'cristin', name: '绯影 Cristin', count: 14, color: '#ef4444', dist: { open: 3, once: 3, sealed: 3, fixed: 3, double: 2 } },
+  { id: 'gitter',  name: '翠格 Gitter',  count: 15, color: '#10b981', dist: { open: 4, once: 3, sealed: 3, fixed: 3, double: 2 } },
+  { id: 'krypto',  name: '幽蓝 Krypto',  count: 16, color: '#a855f7', dist: { open: 4, once: 3, sealed: 3, fixed: 3, double: 3 } },
 ];
 
 const AUCTION_TYPES = {
@@ -13,7 +14,7 @@ const AUCTION_TYPES = {
   once:   { id: 'once',   name: '轮流一次', short: '每人1次机会，卖家最后拍板' },
   sealed: { id: 'sealed', name: '暗标竞拍', short: '全员秘密出价，同时亮价最高得' },
   fixed:  { id: 'fixed',  name: '一口价',   short: '卖家定价，顺时针先点头者买走' },
-  double: { id: 'double', name: '双重拍卖', short: '搭售1张同画家画作，打包一起拍' },
+  double: { id: 'double', name: '双重拍卖', short: '搭售同画家画作打包拍，无人搭售则免费白拿' },
 };
 
 const TYPE_ORDER = ['open', 'once', 'sealed', 'fixed', 'double'];
@@ -31,19 +32,38 @@ function buildDeck() {
   const deck = [];
   let seq = 1;
   for (const artist of ARTISTS) {
-    for (let i = 0; i < artist.count; i++) {
-      // 每位画家均匀覆盖 5 种拍卖方式
-      const aType = TYPE_ORDER[i % TYPE_ORDER.length];
-      deck.push({
-        id: `ma_${seq++}`,
-        artistId: artist.id,
-        artistName: artist.name,
-        auctionType: aType,
-        title: `${artist.name.split(' ')[0]}之作 #${i + 1}`,
-      });
+    let idx = 1;
+    for (const aType of TYPE_ORDER) {
+      const n = artist.dist[aType] || 0;
+      for (let k = 0; k < n; k++) {
+        deck.push({
+          id: `ma_${seq++}`,
+          artistId: artist.id,
+          artistName: artist.name,
+          auctionType: aType,
+          title: `${artist.name.split(' ')[0]}之作 #${idx++}`,
+        });
+      }
     }
   }
   return shuffle(deck);
+}
+
+function emptyArtistMap() {
+  return { lite: 0, yoko: 0, cristin: 0, gitter: 0, krypto: 0 };
+}
+
+function artistOrderIndex(artistId) {
+  const i = ARTISTS.findIndex((a) => a.id === artistId);
+  return i === -1 ? 99 : i;
+}
+
+function sortHand(hand) {
+  hand.sort((a, b) => {
+    const d = artistOrderIndex(a.artistId) - artistOrderIndex(b.artistId);
+    if (d !== 0) return d;
+    return TYPE_ORDER.indexOf(a.auctionType) - TYPE_ORDER.indexOf(b.auctionType);
+  });
 }
 
 function addLog(game, type, text) {
@@ -53,6 +73,7 @@ function addLog(game, type, text) {
   game.lastAction = entry;
 }
 
+// 官方 3 人局 10/6/6/0，4 人局 9/4/4/0；2 人局扩展适配 12/6/6/0
 function dealCounts(n, season) {
   if (n === 2) return [12, 6, 6, 0][season - 1] || 0;
   if (n === 3) return [10, 6, 6, 0][season - 1] || 0;
@@ -69,7 +90,7 @@ function createInitialGame(playersInput) {
     name: p.name,
     isAI: Boolean(p.isAI),
     seat,
-    cash: 100, // 单位 $k，开局 $100k
+    cash: 100, // 单位 $k，开局 $100k（官方屏风保密，终局公开）
     hand: [],
     gallery: [], // 本季拍下的画作
   }));
@@ -80,7 +101,7 @@ function createInitialGame(playersInput) {
       const c = deck.pop();
       if (c) p.hand.push(c);
     }
-    p.hand.sort((a, b) => a.artistId.localeCompare(b.artistId));
+    sortHand(p.hand);
   }
 
   return {
@@ -92,17 +113,17 @@ function createInitialGame(playersInput) {
     currentPlayerIndex: 0,
     sellerIndex: 0,
     deck,
-    seasonCounts: { yoko: 0, krypto: 0, cristin: 0, gitter: 0, lite: 0 },
-    artistValues: { yoko: 0, krypto: 0, cristin: 0, gitter: 0, lite: 0 },
+    seasonCounts: emptyArtistMap(),
+    artistValues: emptyArtistMap(),
     seasonHistory: [],
-    lastSale: null, // 最近一笔公开成交记录（含暗标亮价明细）
-    lot: null, // { cards: [...], artistId, type, sellerId, auctioneerId, highestBid, highestBidderId, passedIds, turnsLeft, sealedBids, fixedPrice }
+    lastSale: null, // 最近一笔公开成交记录（含暗标亮价明细/免费收入）
+    lot: null,
     players,
     winners: [],
     rankings: [],
-    lastAction: { id: 1, round: 1, type: 'system', text: '现代艺术开局！每人 $100k，共 4 季拍卖炒画。', at: Date.now() },
+    lastAction: { id: 1, round: 1, type: 'system', text: '现代艺术开局！每人 $100k（屏风保密），共 4 季拍卖炒画。', at: Date.now() },
     log: [
-      { id: 1, round: 1, type: 'system', text: `现代艺术开局！${players.length} 位画廊主，每人 $100k，由 ${players[0].name} 先手出画。`, at: Date.now() },
+      { id: 1, round: 1, type: 'system', text: `现代艺术开局！${players.length} 位画廊主，每人 $100k（屏风保密），由 ${players[0].name} 先手出画。`, at: Date.now() },
     ],
     nextLogId: 2,
   };
@@ -112,7 +133,7 @@ function getNextIdx(game, idx) {
   return (idx + 1) % game.players.length;
 }
 
-function settleAuctionPayment(game, winnerId, amount, sealedBreakdown = null) {
+function settleAuctionPayment(game, winnerId, amount, sealedBreakdown = null, noteOverride = null) {
   const winner = game.players.find((p) => p.id === winnerId);
   const seller = game.players.find((p) => p.id === game.lot.auctioneerId);
   const cards = game.lot.cards;
@@ -123,6 +144,7 @@ function settleAuctionPayment(game, winnerId, amount, sealedBreakdown = null) {
   }
   winner.gallery.push(...cards);
   const selfBuy = winner.id === seller.id;
+  const freeKeep = amount === 0 && selfBuy;
   game.lastSale = {
     season: game.season,
     winnerId: winner.id,
@@ -130,17 +152,24 @@ function settleAuctionPayment(game, winnerId, amount, sealedBreakdown = null) {
     sellerId: seller.id,
     sellerName: seller.name,
     selfBuy,
+    freeKeep,
     amount,
     auctionType: game.lot.type,
     cards: cards.map((c) => ({ title: c.title, artistId: c.artistId, artistName: c.artistName })),
     sealedBreakdown,
   };
-  const payNote = selfBuy ? `付给银行 $${amount}k` : `付给 ${seller.name} $${amount}k`;
-  addLog(game, 'win_prop', `${winner.name} 以 $${amount}k 拍得 ${cards.map((c) => c.title).join(' + ')}（${payNote}）！`);
+  if (noteOverride) {
+    addLog(game, 'win_prop', noteOverride);
+  } else if (freeKeep) {
+    addLog(game, 'win_prop', `${winner.name} 免费（$0k）收下 ${cards.map((c) => c.title).join(' + ')}！`);
+  } else {
+    const payNote = selfBuy ? `付给银行 $${amount}k` : `付给 ${seller.name} $${amount}k`;
+    addLog(game, 'win_prop', `${winner.name} 以 $${amount}k 拍得 ${cards.map((c) => c.title).join(' + ')}（${payNote}）！`);
+  }
 }
 
 function endSeasonAndProceed(game) {
-  // 按本季卖出张数排名（并列时按 ARTISTS 数组顺序左侧优先）
+  // 按本季摆出张数排名（并列时按 ARTISTS 从左到右顺序优先）
   const ranked = ARTISTS.map((a, idx) => ({
     id: a.id,
     name: a.name,
@@ -178,9 +207,9 @@ function endSeasonAndProceed(game) {
     season: game.season,
     top3: ranked.slice(0, 3).filter((x) => x.count > 0).map((x, i) => ({ name: x.name, count: x.count, add: bonuses[i], total: game.artistValues[x.id] })),
   });
-  addLog(game, 'score', `第 ${game.season} 季结算！${ranked.slice(0, 3).map((x, i) => `${x.name}+${bonuses[i]}`).join(' / ')} ｜ 变现：${payoutNotes.join(' · ')}`);
+  addLog(game, 'score', `第 ${game.season} 季结算！${ranked.slice(0, 3).filter((x) => x.count > 0).map((x, i) => `${x.name}+${bonuses[i]}`).join(' / ')} ｜ 变现：${payoutNotes.join(' · ')}`);
 
-  game.seasonCounts = { yoko: 0, krypto: 0, cristin: 0, gitter: 0, lite: 0 };
+  game.seasonCounts = emptyArtistMap();
   game.lot = null;
 
   if (game.season >= game.totalSeasons) {
@@ -196,13 +225,13 @@ function endSeasonAndProceed(game) {
         const c = game.deck.pop();
         if (c) p.hand.push(c);
       }
-      p.hand.sort((a, b) => a.artistId.localeCompare(b.artistId));
+      sortHand(p.hand);
     }
   }
+  // 官方规则：下一季由打出第 5 张牌的玩家的下家先手
   game.sellerIndex = getNextIdx(game, game.sellerIndex);
   game.currentPlayerIndex = game.sellerIndex;
   game.phase = 'play_card';
-  // 若先手没牌了找下个有牌的人
   ensurePlayableTurn(game);
 }
 
@@ -228,7 +257,11 @@ function ensurePlayableTurn(game) {
     return false;
   }
   for (let s = 0; s < game.players.length; s++) {
-    if (game.players[game.currentPlayerIndex].hand.length > 0) return true;
+    if (game.players[game.currentPlayerIndex].hand.length > 0) {
+      // 同步 sellerIndex 防止跳过空手牌玩家后下回合错位
+      game.sellerIndex = game.currentPlayerIndex;
+      return true;
+    }
     game.currentPlayerIndex = getNextIdx(game, game.currentPlayerIndex);
   }
   endSeasonAndProceed(game);
@@ -243,14 +276,46 @@ function finishLotAndNextTurn(game) {
   ensurePlayableTurn(game);
 }
 
+function advanceDoubleOffer(game) {
+  const lot = game.lot;
+  const artistId = lot.artistId;
+  while (lot.doubleQueue.length > 0) {
+    const nextId = lot.doubleQueue[0];
+    const pIdx = game.players.findIndex((p) => p.id === nextId);
+    const cand = game.players[pIdx];
+    const hasMatch = cand.hand.some((c) => c.artistId === artistId && c.auctionType !== 'double');
+    if (hasMatch) {
+      game.phase = 'double_pick';
+      game.currentPlayerIndex = pIdx;
+      return;
+    }
+    // 手牌中无同画家非双重画作，自动顺延给下一位
+    lot.doubleQueue.shift();
+  }
+  // 官方规则：绕桌一周无人搭售，则原出牌者免费（$0k）收下这张双重画作！
+  const origSeller = game.players.find((p) => p.id === lot.sellerId);
+  lot.auctioneerId = origSeller.id;
+  lot.type = 'double';
+  settleAuctionPayment(
+    game,
+    origSeller.id,
+    0,
+    null,
+    `无人搭售同画家画作，${origSeller.name} 免费（$0k）直接收下 ${lot.cards[0].title}！`
+  );
+  finishLotAndNextTurn(game);
+}
+
 function beginAuctionForLot(game) {
   const lot = game.lot;
   const sellerIdx = game.players.findIndex((p) => p.id === lot.auctioneerId);
+  // 同步 sellerIndex 为实际拍卖者（含抢当卖家）
+  game.sellerIndex = sellerIdx;
   lot.highestBid = 0;
   lot.highestBidderId = null;
   lot.passedIds = [];
   lot.sealedBids = {};
-  lot.playerBids = {}; // playerId -> { status: 'bid'|'pass'|'waiting'|'buy', amount }
+  lot.playerBids = {};
   for (const p of game.players) {
     lot.playerBids[p.id] = { status: 'waiting', amount: null };
   }
@@ -300,6 +365,7 @@ function applyAction(game, playerId, action) {
       const sellerIdx = game.players.findIndex((x) => x.id === game.lot.auctioneerId);
       let bestAmt = -1;
       let winnerId = game.lot.auctioneerId;
+      // 官方规则：暗标平手时，卖家最优先，其次离卖家顺时针更近者胜
       for (let step = 0; step < game.players.length; step++) {
         const idx = (sellerIdx + step) % game.players.length;
         const cand = game.players[idx];
@@ -329,37 +395,37 @@ function applyAction(game, playerId, action) {
     if (action.type !== 'play_card') return { ok: false, error: '请选择 1 张画作发起拍卖' };
     const idx = active.hand.findIndex((c) => c.id === action.cardId);
     if (idx === -1) return { ok: false, error: '手牌中没有该画作' };
+    game.sellerIndex = game.currentPlayerIndex;
     const [card] = active.hand.splice(idx, 1);
     game.seasonCounts[card.artistId] += 1;
     addLog(game, 'draft', `${active.name} 摆出 ${card.title}（${AUCTION_TYPES[card.auctionType].name}）。`);
 
-    // 本季第 5 张某画家画作 → 本季立刻结算！
+    // 本季第 5 张某画家画作 → 该张不拍卖，本季立刻结算！
     if (game.seasonCounts[card.artistId] >= 5) {
-      addLog(game, 'final', `${card.artistName} 在第 ${game.season} 季出现第 5 张画作，本季立刻结算！`);
+      addLog(game, 'final', `${card.artistName} 在第 ${game.season} 季出现第 5 张画作，不予拍卖，本季立刻结算！`);
       endSeasonAndProceed(game);
       return { ok: true };
     }
 
     if (card.auctionType === 'double') {
+      const doubleQueue = [];
+      for (let step = 0; step < game.players.length; step++) {
+        doubleQueue.push(game.players[(game.sellerIndex + step) % game.players.length].id);
+      }
       game.lot = {
         cards: [card],
         artistId: card.artistId,
-        type: 'open', // 若无人搭售则按公开竞价
+        type: 'double',
         sellerId: active.id,
         auctioneerId: active.id,
+        doubleQueue,
         highestBid: 0,
         highestBidderId: null,
         passedIds: [],
         sealedBids: {},
+        playerBids: {},
       };
-      // 检查是否有同画家非 double 卡可搭售
-      const canPair = active.hand.some((c) => c.artistId === card.artistId && c.auctionType !== 'double');
-      if (canPair) {
-        game.phase = 'double_pick';
-        return { ok: true };
-      }
-      addLog(game, 'system', `${active.name} 手里无其他${card.artistName}画作，直接按「公开竞价」开拍。`);
-      beginAuctionForLot(game);
+      advanceDoubleOffer(game);
       return { ok: true };
     }
 
@@ -380,27 +446,38 @@ function applyAction(game, playerId, action) {
 
   if (game.phase === 'double_pick') {
     if (action.type === 'skip_double') {
-      addLog(game, 'system', `${active.name} 选择不搭售，按「公开竞价」单拍。`);
-      beginAuctionForLot(game);
+      const isOrig = active.id === game.lot.sellerId;
+      addLog(game, 'pass', `${active.name} ${isOrig ? '不自己搭售，顺时针征询其他画廊主…' : '放弃抢当卖家。'}`);
+      game.lot.doubleQueue.shift();
+      advanceDoubleOffer(game);
       return { ok: true };
     }
     if (action.type === 'pair_double') {
       const idx = active.hand.findIndex((c) => c.id === action.cardId && c.artistId === game.lot.artistId && c.auctionType !== 'double');
       if (idx === -1) return { ok: false, error: '只能搭售同画家的非双重拍卖画作' };
       const [second] = active.hand.splice(idx, 1);
+      const stoleAuctioneer = active.id !== game.lot.sellerId;
       game.lot.cards.push(second);
       game.lot.type = second.auctionType;
+      game.lot.auctioneerId = active.id;
+      game.sellerIndex = game.currentPlayerIndex;
       game.seasonCounts[second.artistId] += 1;
-      addLog(game, 'draft', `${active.name} 搭售 ${second.title}，按「${AUCTION_TYPES[second.auctionType].name}」打包拍卖！`);
+      addLog(
+        game,
+        'draft',
+        stoleAuctioneer
+          ? `${active.name} 接盘搭售 ${second.title}，抢任本轮卖家并按「${AUCTION_TYPES[second.auctionType].name}」打包拍！`
+          : `${active.name} 搭售 ${second.title}，按「${AUCTION_TYPES[second.auctionType].name}」打包拍卖！`
+      );
       if (game.seasonCounts[second.artistId] >= 5) {
-        addLog(game, 'final', `${second.artistName} 在第 ${game.season} 季满 5 张，本季立刻结算！`);
+        addLog(game, 'final', `${second.artistName} 在第 ${game.season} 季满 5 张，双画均不拍卖，本季立刻结算！`);
         endSeasonAndProceed(game);
         return { ok: true };
       }
       beginAuctionForLot(game);
       return { ok: true };
     }
-    return { ok: false, error: '请选择搭售第 2 张同画家画作或跳过' };
+    return { ok: false, error: '请选择搭售第 2 张同画家画作或放弃' };
   }
 
   if (game.phase === 'set_fixed') {
@@ -458,7 +535,11 @@ function applyAction(game, playerId, action) {
       return { ok: false, error: '请选择出价或放弃' };
     }
     game.lot.onceQueue.shift();
-    if (game.lot.onceQueue.length === 0) {
+    // 若其余玩家全部放弃（仅剩卖家自己且最高价仍为 $0k），卖家直接免费收下！
+    if (
+      game.lot.onceQueue.length === 0 ||
+      (game.lot.onceQueue.length === 1 && game.lot.onceQueue[0] === game.lot.auctioneerId && !game.lot.highestBidderId)
+    ) {
       const winnerId = game.lot.highestBidderId || game.lot.auctioneerId;
       settleAuctionPayment(game, winnerId, game.lot.highestBid);
       finishLotAndNextTurn(game);
@@ -476,7 +557,7 @@ function applyAction(game, playerId, action) {
       }
       game.lot.highestBid = amt;
       game.lot.highestBidderId = active.id;
-      game.lot.passedIds = []; // 有人加价重新给其他人机会
+      game.lot.passedIds = [];
       for (const pid of Object.keys(game.lot.playerBids)) {
         if (pid !== active.id && game.lot.playerBids[pid].status === 'pass') {
           game.lot.playerBids[pid] = { status: 'waiting', amount: game.lot.playerBids[pid].amount };
@@ -493,14 +574,16 @@ function applyAction(game, playerId, action) {
     }
 
     const activeCount = game.players.length;
-    const neededPasses = game.lot.highestBidderId ? activeCount - 1 : activeCount;
-    if (game.lot.passedIds.length >= neededPasses) {
+    // 若已有最高出价者：其余 N-1 人放弃即成交；若尚无人出价：除卖家外其余 N-1 人全部放弃则卖家直接免费收下！
+    const allOthersPassedNoBid =
+      !game.lot.highestBidderId &&
+      game.players.every((p) => p.id === game.lot.auctioneerId || game.lot.passedIds.includes(p.id));
+    if (allOthersPassedNoBid || (game.lot.highestBidderId && game.lot.passedIds.length >= activeCount - 1)) {
       const winnerId = game.lot.highestBidderId || game.lot.auctioneerId;
       settleAuctionPayment(game, winnerId, game.lot.highestBid);
       finishLotAndNextTurn(game);
       return { ok: true };
     }
-    // 找下个非当前最高价玩家
     for (let s = 1; s <= activeCount; s++) {
       const idx = (game.currentPlayerIndex + s) % activeCount;
       const cand = game.players[idx];
@@ -524,7 +607,7 @@ function sanitizeStateForPlayer(game, viewerId) {
     totalSeasons: game.totalSeasons,
     phase: game.phase,
     currentPlayerId: game.phase !== 'bid_sealed' && game.phase !== 'finished' && active ? active.id : null,
-    artists: ARTISTS,
+    artists: ARTISTS.map(({ id, name, count, color }) => ({ id, name, count, color })),
     auctionTypes: AUCTION_TYPES,
     seasonCounts: { ...game.seasonCounts },
     artistValues: { ...game.artistValues },
@@ -536,6 +619,7 @@ function sanitizeStateForPlayer(game, viewerId) {
           cards: game.lot.cards.map((c) => ({ ...c })),
           artistId: game.lot.artistId,
           type: game.lot.type,
+          sellerId: game.lot.sellerId,
           auctioneerId: game.lot.auctioneerId,
           highestBid: game.lot.highestBid,
           highestBidderId: game.lot.highestBidderId,
@@ -551,6 +635,7 @@ function sanitizeStateForPlayer(game, viewerId) {
         name: p.name,
         isAI: p.isAI,
         seat: p.seat,
+        // 官方屏风规则：对局中资金仅自己可见，终局全员亮明
         cash: isSelf || game.phase === 'finished' ? p.cash : null,
         handCount: p.hand.length,
         hand: isSelf ? p.hand.map((c) => ({ ...c })) : [],

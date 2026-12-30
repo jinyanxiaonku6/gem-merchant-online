@@ -8,6 +8,7 @@ import { renderAzulScreen } from './azulUI.js';
 import { renderTake6Screen } from './take6UI.js';
 import { renderModernArtScreen } from './modernArtUI.js';
 import { renderAbracaScreen } from './abracaUI.js';
+import { renderSurviveScreen } from './surviveUI.js';
 import { RULES_DATA } from './rulesData.js';
 import { sound } from './sound.js';
 
@@ -23,6 +24,7 @@ const GAME_NAMES = {
   'take6': '谁是牛头王',
   'modern-art': '现代艺术',
   'abraca': '出包魔法师',
+  'survive': '逃离绝命岛',
 };
 
 const state = {
@@ -49,6 +51,8 @@ const state = {
   azPick: null, // { source, factoryIndex, color, count }
   // 现代艺术
   maBid: 10,
+  // 逃离绝命岛
+  svSelection: null, // { kind: 'explorer'|'boat'|'creature', id }
   // 规则弹窗
   ruleGame: 'gem-merchant',
   ruleMode: 'brief', // 'brief' | 'detailed'
@@ -117,6 +121,7 @@ function showScreen(name) {
     take6: 'take6-screen',
     'modern-art': 'modernart-screen',
     abraca: 'abraca-screen',
+    survive: 'survive-screen',
   };
   for (const [key, id] of Object.entries(map)) {
     $(id).classList.toggle('hidden', key !== name);
@@ -470,6 +475,7 @@ function openResultModal() {
     else if (gt === 'take6') { sub = `共吃牌 ${r.takenCount} 张（牛头越少越棒）`; scoreText = `${r.bulls} 头牛`; }
     else if (gt === 'modern-art') { sub = '4 季画作变现后现金总额'; scoreText = `$${r.cash}k`; }
     else if (gt === 'abraca') { sub = `终局剩余生命 ${r.hp}/6`; scoreText = `${r.score} 分`; }
+    else if (gt === 'survive') { sub = `获救 ${r.rescuedCount} 人 · 遇难 ${r.deadCount} 人${r.rescuedValues && r.rescuedValues.length ? `（分值：${r.rescuedValues.join('+')}）` : ''}`; scoreText = `${r.score} 分`; }
     else { sub = `发展卡 ${r.cardPoints} 分(${r.cardsCount}张) · 贵族 ${r.noblePoints} 分(${r.noblesCount}位)`; scoreText = `${r.score} 分`; }
     return `<div class="rank-row ${r.rank === 1 ? 'winner' : ''}"><div class="rank-num">#${r.rank}</div><div><div class="rank-name">${esc(r.name)} ${r.id === state.youId ? '<span class="badge">我</span>' : ''} ${r.isAI ? '<span class="badge ai">AI</span>' : ''}</div><div class="rank-sub">${sub}</div></div><div class="rank-score">${scoreText}</div></div>`;
   }).join('');
@@ -524,6 +530,7 @@ function renderActiveGame() {
   else if (gt === 'take6') renderTake6Screen({ room: state.room, game: state.game, youId: state.youId });
   else if (gt === 'modern-art') renderModernArtScreen({ room: state.room, game: state.game, youId: state.youId, bidAmount: state.maBid, onBidChange: (v) => { state.maBid = v; } });
   else if (gt === 'abraca') renderAbracaScreen({ room: state.room, game: state.game, youId: state.youId });
+  else if (gt === 'survive') renderSurviveScreen({ room: state.room, game: state.game, youId: state.youId, selection: state.svSelection });
   else renderGemGame();
 }
 
@@ -536,7 +543,7 @@ function handleRoomUpdate(payload) {
     state.lastLogId = 0; state.lastTurnKey = '';
     state.selectedTokens = []; state.fsCustomBid = 1;
     state.llSelectedCardId = null; state.llSelectedTargetId = null; state.llSelectedGuess = null;
-    state.skCustomBid = 1; state.azPick = null;
+    state.skCustomBid = 1; state.azPick = null; state.svSelection = null;
     ['result-modal', 'return-modal', 'noble-modal', 'card-modal'].forEach(closeModal);
     showScreen('waiting');
     renderWaiting();
@@ -546,7 +553,26 @@ function handleRoomUpdate(payload) {
   // 若轮次切换或已不是我回合，清理暂存选态
   if (!isMyTurn()) {
     state.llSelectedCardId = null; state.llSelectedTargetId = null; state.llSelectedGuess = null;
-    state.azPick = null;
+    state.azPick = null; state.svSelection = null;
+  } else if (state.room.gameType === 'survive' && state.game) {
+    // 逃离绝命岛：自动校验选态有效性，并在仅 1 只海怪可动时自动选中以减少点击
+    const lt = state.game.legalTargets || { explorerTargets: {}, boatTargets: {}, creatureTargets: {} };
+    if (state.game.phase === 'move') {
+      if (state.svSelection) {
+        if (state.svSelection.kind === 'explorer' && !lt.explorerTargets[state.svSelection.id]) state.svSelection = null;
+        else if (state.svSelection.kind === 'boat' && !lt.boatTargets[state.svSelection.id]) state.svSelection = null;
+        else if (state.svSelection.kind === 'creature') state.svSelection = null;
+      }
+    } else if (state.game.phase === 'creature' || state.game.phase === 'hand_monster') {
+      const crIds = Object.keys(lt.creatureTargets || {});
+      if (crIds.length === 1) {
+        state.svSelection = { kind: 'creature', id: crIds[0] };
+      } else if (!state.svSelection || state.svSelection.kind !== 'creature' || !lt.creatureTargets[state.svSelection.id]) {
+        state.svSelection = null;
+      }
+    } else {
+      state.svSelection = null;
+    }
   }
 
   const gt = state.room.gameType || 'gem-merchant';
@@ -838,6 +864,86 @@ function bindEvents() {
     }
     if (e.target.closest('#ab-btn-end-turn')) return sendAction({ type: 'end_turn' });
     if (e.target.closest('#ab-btn-next-round')) return sendAction({ type: 'next_round' });
+  });
+
+  // 逃离绝命岛
+  $('survive-screen').addEventListener('click', (e) => {
+    if (!state.room || state.room.gameType !== 'survive' || !state.game) return;
+    const game = state.game;
+    const lt = game.legalTargets || { explorerTargets: {}, boatTargets: {}, creatureTargets: {} };
+
+    if (e.target.closest('#sv-btn-end-move')) { state.svSelection = null; return sendAction({ type: 'end_move' }); }
+    if (e.target.closest('#sv-btn-clear-sel')) { state.svSelection = null; return renderActiveGame(); }
+    if (e.target.closest('#sv-btn-cancel-hand')) { state.svSelection = null; return sendAction({ type: 'cancel_hand_monster' }); }
+    if (e.target.closest('#sv-btn-skip-cr')) { state.svSelection = null; return sendAction({ type: 'skip_creature' }); }
+
+    const handBtn = e.target.closest('[data-sv-hand]');
+    if (handBtn && !handBtn.disabled) {
+      state.svSelection = null;
+      sound.reserve();
+      return sendAction({ type: 'play_hand_tile', tileId: handBtn.dataset.svHand });
+    }
+
+    if (!isMyTurn()) return;
+
+    // 1) 优先命中高亮目的地（最顶层热区，避免被船/海怪遮挡）
+    const destEl = e.target.closest('[data-sv-dest]');
+    if (destEl && state.svSelection) {
+      const toHexId = destEl.dataset.svDest;
+      if (game.phase === 'move' && state.svSelection.kind === 'explorer') {
+        const t = (lt.explorerTargets[state.svSelection.id] || []).find((x) => x.hexId === toHexId);
+        if (t) {
+          sound.chip();
+          return sendAction({ type: 'move_explorer', explorerId: state.svSelection.id, toHexId, boatId: t.boatId });
+        }
+      } else if (game.phase === 'move' && state.svSelection.kind === 'boat') {
+        sound.chip();
+        return sendAction({ type: 'move_boat', boatId: state.svSelection.id, toHexId });
+      } else if ((game.phase === 'creature' || game.phase === 'hand_monster') && state.svSelection.kind === 'creature') {
+        sound.buy();
+        return sendAction({ type: 'move_creature', creatureId: state.svSelection.id, toHexId }, () => { state.svSelection = null; });
+      }
+    }
+
+    // 2) 沉岛阶段点击发金光的合法板块
+    const sinkEl = e.target.closest('[data-sv-sink]');
+    if (sinkEl && game.phase === 'sink') {
+      sound.reserve();
+      return sendAction({ type: 'sink_tile', hexId: sinkEl.dataset.svSink });
+    }
+
+    // 3) 选中己方探险者
+    const expEl = e.target.closest('[data-sv-exp]');
+    if (expEl && game.phase === 'move') {
+      const id = expEl.dataset.svExp;
+      if (lt.explorerTargets[id]) {
+        state.svSelection = state.svSelection && state.svSelection.kind === 'explorer' && state.svSelection.id === id ? null : { kind: 'explorer', id };
+        sound.chip();
+        return renderActiveGame();
+      }
+    }
+
+    // 4) 选中可控船只
+    const boatEl = e.target.closest('[data-sv-boat]');
+    if (boatEl && game.phase === 'move') {
+      const id = boatEl.dataset.svBoat;
+      if (lt.boatTargets[id]) {
+        state.svSelection = state.svSelection && state.svSelection.kind === 'boat' && state.svSelection.id === id ? null : { kind: 'boat', id };
+        sound.chip();
+        return renderActiveGame();
+      }
+    }
+
+    // 5) 选中可调度海怪
+    const crEl = e.target.closest('[data-sv-creature]');
+    if (crEl && (game.phase === 'creature' || game.phase === 'hand_monster')) {
+      const id = crEl.dataset.svCreature;
+      if (lt.creatureTargets[id]) {
+        state.svSelection = { kind: 'creature', id };
+        sound.chip();
+        return renderActiveGame();
+      }
+    }
   });
 }
 

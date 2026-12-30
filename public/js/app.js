@@ -8,6 +8,7 @@ import { renderAzulScreen } from './azulUI.js';
 import { renderTake6Screen } from './take6UI.js';
 import { renderModernArtScreen } from './modernArtUI.js';
 import { renderAbracaScreen } from './abracaUI.js';
+import { RULES_DATA } from './rulesData.js';
 import { sound } from './sound.js';
 
 const STORAGE_KEY = 'gem_merchant_session_v1';
@@ -48,6 +49,9 @@ const state = {
   azPick: null, // { source, factoryIndex, color, count }
   // 现代艺术
   maBid: 10,
+  // 规则弹窗
+  ruleGame: 'gem-merchant',
+  ruleMode: 'brief', // 'brief' | 'detailed'
   // 音效去重
   lastLogId: 0,
   lastTurnKey: '',
@@ -122,15 +126,29 @@ function showScreen(name) {
 function openModal(id) { $(id).classList.remove('hidden'); }
 function closeModal(id) { $(id).classList.add('hidden'); }
 
-function switchRuleTab(gameType) {
-  const target = GAME_NAMES[gameType] ? gameType : 'gem-merchant';
+function renderRulesModal() {
+  const data = RULES_DATA[state.ruleGame] || RULES_DATA['gem-merchant'];
+  const mode = state.ruleMode === 'detailed' ? 'detailed' : 'brief';
+  $('rules-modal-title').textContent = `${data.name} · ${mode === 'detailed' ? '正式详规' : '简略速览'}`;
+  $('rules-modal-sub').textContent = data.subtitle;
+  $('rules-body').innerHTML = data[mode] || data.brief;
+
   document.querySelectorAll('[data-rule-tab]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.ruleTab === target);
+    b.classList.toggle('active', b.dataset.ruleTab === state.ruleGame);
   });
-  Object.keys(GAME_NAMES).forEach((k) => {
-    const panel = $(`rules-${k}`);
-    if (panel) panel.classList.toggle('hidden', k !== target);
+  document.querySelectorAll('[data-rule-mode]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.ruleMode === mode);
   });
+}
+
+function switchRuleTab(gameType) {
+  state.ruleGame = RULES_DATA[gameType] ? gameType : 'gem-merchant';
+  renderRulesModal();
+}
+
+function switchRuleMode(mode) {
+  state.ruleMode = mode === 'detailed' ? 'detailed' : 'brief';
+  renderRulesModal();
 }
 
 // ==================== 等待厅 ====================
@@ -617,6 +635,8 @@ function bindEvents() {
     if (ruleBtn) { switchRuleTab(ruleBtn.dataset.openRules); openModal('rules-modal'); }
     const ruleTab = e.target.closest('[data-rule-tab]');
     if (ruleTab) switchRuleTab(ruleTab.dataset.ruleTab);
+    const ruleModeBtn = e.target.closest('[data-rule-mode]');
+    if (ruleModeBtn) switchRuleMode(ruleModeBtn.dataset.ruleMode);
     if (e.target.closest('[data-toggle-sound]')) { sound.enabled = !sound.enabled; document.querySelectorAll('.sound-toggle-btn').forEach((b) => { b.textContent = sound.enabled ? '音效开' : '音效关'; }); }
     if (e.target.closest('[data-leave-ingame]')) { if (confirm('确认退出当前房间？')) leaveRoom(); }
   });

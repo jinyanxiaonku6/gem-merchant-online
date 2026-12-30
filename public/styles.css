@@ -173,7 +173,7 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
 .player-count-row { display: flex; gap: 7px; margin-bottom: 10px; }
 .lobby-divider { display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 12px; }
 .lobby-footer {
-  margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(212, 175, 95, 0.15);
+  margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(212, 175, 95, 0.15);
   display: flex; justify-content: space-between; align-items: center; font-size: 12.5px;
 }
 .conn-dot-wrap { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); }
@@ -2027,3 +2027,48 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 }
 .ma-last-sale b { color: #fde68a; }
 .ma-sale-sealed { font-size: 11px; color: #c4b5fd; }
+
+/* 规则弹窗：简略速览 / 正式详规 双段切换 */
+.rules-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding-right: 26px;
+}
+.rules-sub { font-size: 12px; color: var(--text-muted); margin-top: -4px; }
+.rules-mode-switch {
+  display: inline-flex;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 3px;
+}
+.mode-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.14s ease;
+}
+.mode-tab.active {
+  background: linear-gradient(135deg, #f2d480, #d4a644);
+  color: #1f1606;
+  box-shadow: 0 2px 8px rgba(212, 166, 68, 0.35);
+}
+.rules-content code {
+  background: rgba(255, 255, 255, 0.08);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #fde68a;
+}
+.rules-content ul ul { margin-top: 4px; }

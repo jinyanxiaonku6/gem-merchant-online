@@ -1604,25 +1604,25 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 .t6-layout {
   flex: 1 1 0;
   min-height: 0;
-  padding: 8px 14px 6px;
+  padding: 6px 14px 5px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 .t6-rows-board {
   flex: 1 1 0;
   min-height: 0;
   display: grid;
   grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: 7px;
+  gap: 5px;
 }
 .t6-row {
   min-height: 0;
   background: rgba(28, 16, 8, 0.72);
   border: 1.5px solid rgba(251, 191, 36, 0.26);
-  border-radius: 13px;
-  padding: 6px 10px;
+  border-radius: 12px;
+  padding: 4px 10px;
   display: grid;
   grid-template-columns: 82px 1fr;
   align-items: center;
@@ -1652,10 +1652,10 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 }
 .t6-card {
   height: 100%;
-  max-height: 82px;
-  min-height: 54px;
-  border-radius: 10px;
-  padding: 4px 5px;
+  max-height: 76px;
+  min-height: 44px;
+  border-radius: 9px;
+  padding: 3px 5px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1674,12 +1674,12 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 .t6-c-cnt { font-size: 9.5px; font-weight: 800; opacity: 0.85; line-height: 1; }
 
 .t6-slot-empty {
-  height: 100%; max-height: 82px; min-height: 54px; border-radius: 10px;
+  height: 100%; max-height: 76px; min-height: 44px; border-radius: 9px;
   border: 1.5px dashed rgba(251, 191, 36, 0.24); display: flex; align-items: center; justify-content: center;
-  color: rgba(251, 191, 36, 0.3); font-size: 16px; font-weight: 800;
+  color: rgba(251, 191, 36, 0.3); font-size: 15px; font-weight: 800;
 }
 .t6-slot-bust {
-  height: 100%; max-height: 82px; min-height: 54px; border-radius: 10px;
+  height: 100%; max-height: 76px; min-height: 44px; border-radius: 9px;
   border: 1.5px dashed rgba(248, 113, 113, 0.6); background: rgba(153, 27, 27, 0.18);
   display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fca5a5;
 }
@@ -1706,14 +1706,14 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 
 .t6-my-hand {
   flex: 0 0 auto;
-  margin: 0 14px 10px;
+  margin: 0 14px 8px;
   background: rgba(28, 16, 8, 0.92);
   border: 1.5px solid rgba(251, 191, 36, 0.34);
-  border-radius: 14px;
-  padding: 8px 12px 10px;
+  border-radius: 13px;
+  padding: 6px 12px 7px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 .t6-hand-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .t6-mini-tip { font-size: 11px; color: var(--text-muted); }
@@ -1722,9 +1722,9 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 .t6-hand-row { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
 .t6-hand-card {
   position: relative;
-  min-height: 90px;
-  border-radius: 10px;
-  padding: 16px 3px 5px;
+  min-height: 76px;
+  border-radius: 9px;
+  padding: 15px 3px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;

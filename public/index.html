@@ -3,14 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>好友桌游厅 · 宝石商人 & 房地产大亨</title>
-  <meta name="description" content="2–4 人实时联机网页桌游厅，内置《宝石商人》（Splendor）与《房地产大亨》（For Sale），一屏免滚动体验，支持 AI 陪玩与断线重连。" />
+  <title>方寸桌游局 · 2–4 人在线联机桌游厅</title>
+  <meta name="description" content="方寸桌游局：内置《宝石商人》《房地产大亨》《情书》《骷髅牌》《花砖物语》5 款经典 2–4 人联机桌游，桌面一屏免翻页，手机端顺畅易点，支持 AI 陪玩与断线重连。" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="bg-pattern" aria-hidden="true"></div>
 
-  <!-- 全局轻提示与横幅 -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
   <div id="banner" class="banner hidden"></div>
 
@@ -19,8 +18,8 @@
     <div class="lobby-shell">
       <div class="brand-block">
         <div class="brand-gems" id="lobby-brand-gems"></div>
-        <h1 class="brand-title">好友桌游厅</h1>
-        <p class="brand-subtitle">2–4 人实时联机 · 一屏免翻页 · 支持 AI 机器人补位</p>
+        <h1 class="brand-title">方寸桌游局</h1>
+        <p class="brand-subtitle">2–4 人实时联机 · 一屏看全 · 新手零门槛 · AI 随时补位</p>
       </div>
 
       <div class="lobby-card">
@@ -31,16 +30,28 @@
 
         <div class="lobby-grid">
           <div class="lobby-panel">
-            <h2>创建新房间</h2>
-            <p class="panel-desc">选好游戏和人数，建房后分享链接即可开玩（等待厅里也能随时换游戏）。</p>
-            <div class="game-pick-row" id="create-game-group">
+            <h2>选择游戏 & 创建房间</h2>
+            <p class="panel-desc">建房后分享链接即可邀请好友；等待厅里也能随时切换游戏。</p>
+            <div class="game-pick-grid" id="create-game-group">
               <button type="button" class="game-pick-btn active" data-game-type="gem-merchant">
                 <strong>宝石商人</strong>
                 <small>轻策略 · 凑折扣抢贵族</small>
               </button>
               <button type="button" class="game-pick-btn" data-game-type="for-sale">
                 <strong>房地产大亨</strong>
-                <small>竞拍互坑 · 低买高卖赚差价</small>
+                <small>竞拍互坑 · 低买高卖</small>
+              </button>
+              <button type="button" class="game-pick-btn" data-game-type="love-letter">
+                <strong>情书</strong>
+                <small>推理快局 · 30秒上手</small>
+              </button>
+              <button type="button" class="game-pick-btn" data-game-type="skull">
+                <strong>骷髅牌</strong>
+                <small>心理博弈 · 翻花避骷髅</small>
+              </button>
+              <button type="button" class="game-pick-btn span-2" data-game-type="azul">
+                <strong>花砖物语</strong>
+                <small>高颜值瓷砖 · 连线得分 · 实时放置预演</small>
               </button>
             </div>
             <div class="player-count-row" id="create-count-group">
@@ -55,14 +66,14 @@
 
           <div class="lobby-panel">
             <h2>加入好友房间</h2>
-            <p class="panel-desc">输入 4 位房间码（大小写不限），无需管玩什么游戏，直接落座。</p>
+            <p class="panel-desc">输入 4 位房间码（大小写不限），无需管玩什么游戏，直接落座开玩。</p>
             <input id="join-code" type="text" maxlength="6" placeholder="输入房间码，如 AB2K" autocomplete="off" class="code-input" />
             <button type="button" id="btn-join-room" class="btn btn-emerald btn-block">加入房间</button>
           </div>
         </div>
 
         <div class="lobby-footer">
-          <button type="button" id="btn-lobby-rules" class="btn-link">查看两款游戏规则</button>
+          <button type="button" id="btn-lobby-rules" class="btn-link">查看 5 款游戏速查规则</button>
           <span class="conn-dot-wrap"><span id="conn-dot" class="conn-dot"></span><span id="conn-text">连接中…</span></span>
         </div>
       </div>
@@ -83,10 +94,13 @@
         </div>
       </div>
 
-      <div class="wait-game-switch" id="wait-game-switch">
-        <span>选择游戏：</span>
+      <div class="wait-game-switch wrap" id="wait-game-switch">
+        <span>切换游戏：</span>
         <button type="button" class="chip-btn small" data-wait-game="gem-merchant">宝石商人</button>
         <button type="button" class="chip-btn small" data-wait-game="for-sale">房地产大亨</button>
+        <button type="button" class="chip-btn small" data-wait-game="love-letter">情书</button>
+        <button type="button" class="chip-btn small" data-wait-game="skull">骷髅牌</button>
+        <button type="button" class="chip-btn small" data-wait-game="azul">花砖物语</button>
       </div>
 
       <div class="seats-grid" id="waiting-seats"></div>
@@ -108,7 +122,7 @@
     </div>
   </section>
 
-  <!-- 3. 宝石商人（桌面端一屏免滚动） -->
+  <!-- 3. 宝石商人 -->
   <section id="game-screen" class="screen game-viewport hidden">
     <header class="topbar compact">
       <div class="topbar-left">
@@ -122,9 +136,7 @@
           <span class="legend-item"><i class="legend-dot gold"></i>金百搭</span>
         </div>
       </div>
-      <div class="topbar-center">
-        <div id="turn-indicator" class="turn-indicator">准备中…</div>
-      </div>
+      <div class="topbar-center"><div id="turn-indicator" class="turn-indicator">准备中…</div></div>
       <div class="topbar-right">
         <button type="button" data-open-log class="icon-btn">战报</button>
         <button type="button" data-open-rules="gem-merchant" class="icon-btn">规则</button>
@@ -132,23 +144,14 @@
         <button type="button" data-leave-ingame class="icon-btn danger">退出</button>
       </div>
     </header>
-
     <main class="gem-layout">
-      <!-- 左侧对手竖栏 -->
       <aside id="opponents-row" class="gem-opponents-col"></aside>
-
-      <!-- 右侧主桌面（上方贵族 + 发展卡 + 银行） -->
       <div class="gem-center-area">
         <div class="nobles-strip compact">
-          <div class="nobles-side-label">
-            <span>贵族</span>
-            <small>只算方牌折扣<br/>达标自动+3分</small>
-          </div>
+          <div class="nobles-side-label"><span>贵族</span><small>只算方牌折扣<br/>达标自动+3分</small></div>
           <div id="nobles-list" class="nobles-list"></div>
         </div>
-
         <div class="market-grid" id="market-grid"></div>
-
         <div class="bank-bar compact">
           <div class="bank-tokens" id="bank-tokens"></div>
           <div class="bank-action-box">
@@ -162,12 +165,10 @@
         </div>
       </div>
     </main>
-
-    <!-- 底部固定高度：我的大字号资产栏 -->
     <footer id="my-dashboard" class="my-dashboard compact"></footer>
   </section>
 
-  <!-- 4. 房地产大亨（桌面端一屏免滚动） -->
+  <!-- 4. 房地产大亨 -->
   <section id="forsale-screen" class="screen game-viewport fs-theme hidden">
     <header class="topbar compact">
       <div class="topbar-left">
@@ -175,9 +176,7 @@
         <span class="pill">房号 <strong id="fs-room-code">----</strong></span>
         <span class="pill" id="fs-phase-pill">买房竞拍 · 第 1/7 轮</span>
       </div>
-      <div class="topbar-center">
-        <div id="fs-turn-indicator" class="turn-indicator">准备中…</div>
-      </div>
+      <div class="topbar-center"><div id="fs-turn-indicator" class="turn-indicator">准备中…</div></div>
       <div class="topbar-right">
         <button type="button" data-open-log class="icon-btn">战报</button>
         <button type="button" data-open-rules="for-sale" class="icon-btn">规则</button>
@@ -185,16 +184,85 @@
         <button type="button" data-leave-ingame class="icon-btn danger">退出</button>
       </div>
     </header>
-
     <main class="fs-layout">
       <aside id="fs-opponents-col" class="fs-opponents-col"></aside>
       <div id="fs-stage" class="fs-stage"></div>
     </main>
-
     <footer id="fs-my-dashboard" class="fs-my-dashboard"></footer>
   </section>
 
-  <!-- 共用：可折叠战报侧栏 -->
+  <!-- 5. 情书（绯红信笺） -->
+  <section id="loveletter-screen" class="screen game-viewport ll-theme hidden">
+    <header class="topbar compact">
+      <div class="topbar-left">
+        <span class="mini-brand">情书</span>
+        <span class="pill">房号 <strong id="ll-room-code">----</strong></span>
+        <span class="pill" id="ll-round-pill">第 1 小局</span>
+        <span class="pill" id="ll-target-pill">先赢 3 蜡封</span>
+      </div>
+      <div class="topbar-center"><div id="ll-turn-indicator" class="turn-indicator">准备中…</div></div>
+      <div class="topbar-right">
+        <button type="button" data-open-log class="icon-btn">战报</button>
+        <button type="button" data-open-rules="love-letter" class="icon-btn">规则</button>
+        <button type="button" data-toggle-sound class="icon-btn sound-toggle-btn">音效开</button>
+        <button type="button" data-leave-ingame class="icon-btn danger">退出</button>
+      </div>
+    </header>
+    <div id="ll-tracker" class="ll-tracker"></div>
+    <main class="ll-layout">
+      <aside id="ll-opponents-col" class="ll-opponents-col"></aside>
+      <div id="ll-stage" class="ll-stage"></div>
+    </main>
+    <footer id="ll-my-dashboard" class="ll-my-dashboard"></footer>
+  </section>
+
+  <!-- 6. 骷髅牌（暗金酒馆） -->
+  <section id="skull-screen" class="screen game-viewport sk-theme hidden">
+    <header class="topbar compact">
+      <div class="topbar-left">
+        <span class="mini-brand">骷髅牌</span>
+        <span class="pill">房号 <strong id="sk-room-code">----</strong></span>
+        <span class="pill" id="sk-round-pill">第 1 轮</span>
+      </div>
+      <div class="topbar-center"><div id="sk-turn-indicator" class="turn-indicator">准备中…</div></div>
+      <div class="topbar-right">
+        <button type="button" data-open-log class="icon-btn">战报</button>
+        <button type="button" data-open-rules="skull" class="icon-btn">规则</button>
+        <button type="button" data-toggle-sound class="icon-btn sound-toggle-btn">音效开</button>
+        <button type="button" data-leave-ingame class="icon-btn danger">退出</button>
+      </div>
+    </header>
+    <main class="sk-layout">
+      <div id="sk-table-grid" class="sk-table-grid"></div>
+      <div id="sk-action-panel" class="sk-action-panel"></div>
+    </main>
+    <footer id="sk-my-footer" class="sk-my-footer"></footer>
+  </section>
+
+  <!-- 7. 花砖物语（地中海瓷窑） -->
+  <section id="azul-screen" class="screen game-viewport az-theme hidden">
+    <header class="topbar compact">
+      <div class="topbar-left">
+        <span class="mini-brand">花砖物语</span>
+        <span class="pill">房号 <strong id="az-room-code">----</strong></span>
+        <span class="pill" id="az-round-pill">第 1 轮</span>
+      </div>
+      <div class="topbar-center"><div id="az-turn-indicator" class="turn-indicator">准备中…</div></div>
+      <div class="topbar-right">
+        <button type="button" data-open-log class="icon-btn">战报</button>
+        <button type="button" data-open-rules="azul" class="icon-btn">规则</button>
+        <button type="button" data-toggle-sound class="icon-btn sound-toggle-btn">音效开</button>
+        <button type="button" data-leave-ingame class="icon-btn danger">退出</button>
+      </div>
+    </header>
+    <main class="az-layout">
+      <div id="az-supply-area" class="az-supply-area"></div>
+      <div id="az-my-board" class="az-my-board"></div>
+    </main>
+    <footer id="az-opponents-row" class="az-opponents-row"></footer>
+  </section>
+
+  <!-- 共用战报侧栏 -->
   <aside id="log-drawer" class="log-drawer hidden">
     <div class="log-drawer-head">
       <h3>行动战报</h3>
@@ -203,7 +271,7 @@
     <div id="log-list" class="log-list"></div>
   </aside>
 
-  <!-- 弹窗：卡片详情（宝石商人） -->
+  <!-- 宝石商人弹窗 -->
   <div id="card-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-backdrop" data-close="card-modal"></div>
     <div class="modal-card">
@@ -211,8 +279,6 @@
       <div id="card-modal-body"></div>
     </div>
   </div>
-
-  <!-- 弹窗：超额退回筹码（宝石商人） -->
   <div id="return-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-backdrop"></div>
     <div class="modal-card">
@@ -225,8 +291,6 @@
       </div>
     </div>
   </div>
-
-  <!-- 弹窗：多贵族选择（宝石商人） -->
   <div id="noble-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-backdrop"></div>
     <div class="modal-card">
@@ -236,7 +300,7 @@
     </div>
   </div>
 
-  <!-- 共用：终局结算 -->
+  <!-- 共用终局结算 -->
   <div id="result-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-backdrop"></div>
     <div class="modal-card wide">
@@ -247,59 +311,38 @@
     </div>
   </div>
 
-  <!-- 共用：规则弹窗（双游戏标签页） -->
+  <!-- 共用规则弹窗（5 游戏标签页） -->
   <div id="rules-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-backdrop" data-close="rules-modal"></div>
     <div class="modal-card wide rules-card">
       <button type="button" class="modal-close" data-close="rules-modal">×</button>
       <h2>玩法速查规则</h2>
-      <div class="rules-tabs" id="rules-tabs">
+      <div class="rules-tabs wrap" id="rules-tabs">
         <button type="button" class="chip-btn small active" data-rule-tab="gem-merchant">宝石商人</button>
         <button type="button" class="chip-btn small" data-rule-tab="for-sale">房地产大亨</button>
+        <button type="button" class="chip-btn small" data-rule-tab="love-letter">情书</button>
+        <button type="button" class="chip-btn small" data-rule-tab="skull">骷髅牌</button>
+        <button type="button" class="chip-btn small" data-rule-tab="azul">花砖物语</button>
       </div>
       <div class="rules-content" id="rules-gem-merchant">
-        <div class="rule-block">
-          <h4>胜利目标</h4>
-          <p>任意玩家达到 <strong>15 分</strong> 时触发最后一轮；本轮所有玩家行动次数拉平后结算总分（发展卡分 + 贵族分）。同分时，<strong>购买发展卡更少</strong>者获胜。</p>
-        </div>
-        <div class="rule-block">
-          <h4>每回合 4 选 1</h4>
-          <ol>
-            <li><strong>拿 3 枚不同颜色</strong>常规宝石（堆不足 3 种时有多少拿多少）。</li>
-            <li><strong>拿 2 枚相同颜色</strong>常规宝石（前提：该颜色堆里剩余 <strong>≥ 4 枚</strong>）。</li>
-            <li><strong>保留 1 张发展卡</strong>（最多 3 张）并拿 <strong>1 枚黄金</strong>（还有剩余时；黄金百搭）。</li>
-            <li><strong>购买 1 张发展卡</strong>（场上或已保留），已有方牌提供<strong>永久减免</strong>。</li>
-          </ol>
-        </div>
-        <div class="rule-block">
-          <h4>两个关键细节</h4>
-          <ul>
-            <li><strong>贵族来访</strong>：只看你<strong>方牌永久折扣</strong>（不算圆形筹码），达标自动 +3 分；同时达标多位只能选 1 位。</li>
-            <li><strong>筹码上限</strong>：回合末筹码（含黄金）最多 <strong>10 枚</strong>，超额须当场退回。</li>
-          </ul>
-        </div>
+        <div class="rule-block"><h4>目标</h4><p>任意玩家达到 <strong>15 分</strong>触发最后一轮，拉平回合后总分高者胜（同分少卡胜）。</p></div>
+        <div class="rule-block"><h4>回合 4 选 1</h4><ol><li>拿 3 异色常规宝石（不足 3 种有多少拿多少）</li><li>拿 2 同色（堆内剩余 ≥ 4）</li><li>保留 1 卡（上限 3）+ 1 百搭黄金</li><li>购买发展卡（方牌永久减价，贵族只算方牌折扣）</li></ol></div>
       </div>
       <div class="rules-content hidden" id="rules-for-sale">
-        <div class="rule-block">
-          <h4>核心目标</h4>
-          <p>每人开局 <strong>$18k 现金</strong>，分两阶段低买高卖：最后 <strong>剩余现金 + 所有卖房支票金额</strong> 最高者获胜！（同分时剩现金多者胜）</p>
-        </div>
-        <div class="rule-block">
-          <h4>第一阶段：公开竞拍买房</h4>
-          <ul>
-            <li>每轮翻开等于玩家人数的房产卡（1–30 号，数值越大越贵），从小到大排列。</li>
-            <li>轮到你 2 选 1：<strong>加价叫价</strong>，或<strong>放弃并拿走场上数字最小的房子</strong>。</li>
-            <li><strong>半价保护机制</strong>：放弃时只需要付你本轮自己叫价的 <strong>一半（向下取整）</strong>；没出过价直接放弃则免费捡漏！</li>
-            <li>最后留下的唯一玩家<strong>全额付款</strong>拿走最大房产，并成为下一轮先手。</li>
-          </ul>
-        </div>
-        <div class="rule-block">
-          <h4>第二阶段：同时暗拍卖房</h4>
-          <ul>
-            <li>每轮翻开等于人数的支票卡（$0k、$2k–$15k），所有人同时从手牌<strong>暗选 1 套房产</strong>。</li>
-            <li>全员选好后一起亮牌：<strong>数字最大的房子拿最贵的支票</strong>，以此类推。卖光所有房产后算总资产！</li>
-          </ul>
-        </div>
+        <div class="rule-block"><h4>目标</h4><p>开局每人 <strong>$18k</strong>，总资产 = <strong>剩余现金 + 卖房支票</strong>，高者胜。</p></div>
+        <div class="rule-block"><h4>两阶段</h4><ul><li><strong>买房竞拍</strong>：加价或放弃拿最小房（放弃只付自己叫价的一半向下取整；没出价则免费）。最后留下的全额买最大房。</li><li><strong>暗拍卖房</strong>：全员同时暗选 1 套房，亮牌后数字大者拿更贵支票。</li></ul></div>
+      </div>
+      <div class="rules-content hidden" id="rules-love-letter">
+        <div class="rule-block"><h4>目标</h4><p>共 16 张牌、8 种角色。每小局存活到最后或牌堆空时点数最大者赢 1 枚蜡封；<strong>2人先赢 4 枚 / 3-4人先赢 3 枚</strong>夺冠。</p></div>
+        <div class="rule-block"><h4>关键规则</h4><ul><li>顶部自带 <strong>1–8 记牌器</strong>显示未出现张数。</li><li><strong>手握王子(5)或国王(6) + 伯爵夫人(7)</strong> 时必须打伯爵夫人（系统自动锁定）。</li><li>打出或被迫弃掉<strong>公主(8)</strong>立即出局。</li></ul></div>
+      </div>
+      <div class="rules-content hidden" id="rules-skull">
+        <div class="rule-block"><h4>目标</h4><p>每人 <strong>3 朵玫瑰 + 1 个骷髅</strong>。率先<strong>成功完成 2 次挑战</strong>（或成为最后存活者）夺冠！</p></div>
+        <div class="rule-block"><h4>流程</h4><ul><li>每轮全员先暗垫 1 张 → 轮流加垫或喊出挑战数字（翻出 X 朵玫瑰）。</li><li>挑战者必须<strong>先翻开自己叠顶全部圆盘</strong>，再自由翻其他人的叠顶。</li><li>翻到骷髅就炸：踩自己骷髅自选丢 1 盘；踩别人骷髅随机丢 1 盘。</li></ul></div>
+      </div>
+      <div class="rules-content hidden" id="rules-azul">
+        <div class="rule-block"><h4>目标</h4><p>挑同色釉面瓷砖填满 5 行图案线，每轮结束满行自动贴到 5×5 花砖墙；有人完成 <strong>1 条横行</strong>后终局加分（整行+2、整列+7、集齐5同色+10）。</p></div>
+        <div class="rule-block"><h4>新手技巧</h4><ul><li>点工坊或中央某色砖后，右侧会<strong>自动高亮合法行并预告溢出/满行得分</strong>。</li><li>每轮第一个从中央池拿砖会拿走 <strong>先手标记（-1分，下轮先手）</strong>。</li></ul></div>
       </div>
     </div>
   </div>

@@ -1,11 +1,11 @@
 {
-  "name": "gem-merchant-online",
-  "version": "1.0.0",
-  "description": "宝石商人（Splendor 规则）2-4 人在线联机桌游，支持 AI 陪玩与 Render 一键部署",
+  "name": "fangcun-boardgame-hub",
+  "version": "2.0.0",
+  "description": "方寸桌游局 — 宝石商人 / 房地产大亨 / 情书 / 骷髅牌 / 花砖物语 2-4 人在线联机桌游厅",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/gameEngine.test.js && node tests/forSaleEngine.test.js"
+    "test": "node tests/gameEngine.test.js && node tests/forSaleEngine.test.js && node tests/loveLetterEngine.test.js && node tests/skullEngine.test.js && node tests/azulEngine.test.js"
   },
   "engines": {
     "node": ">=20.0.0"

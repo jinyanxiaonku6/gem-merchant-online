@@ -7,9 +7,23 @@ const { Server } = require('socket.io');
 
 const { RoomManager } = require('./src/roomManager');
 const gemEngine = require('./src/gameEngine');
-const { chooseAIAction: chooseGemAIAction } = require('./src/ai');
+const { chooseAIAction: chooseGemAI } = require('./src/ai');
 const forSaleEngine = require('./src/forSaleEngine');
-const { chooseForSaleAIAction } = require('./src/forSaleAI');
+const { chooseForSaleAIAction: chooseForSaleAI } = require('./src/forSaleAI');
+const loveLetterEngine = require('./src/loveLetterEngine');
+const { chooseLoveLetterAIAction: chooseLoveLetterAI } = require('./src/loveLetterAI');
+const skullEngine = require('./src/skullEngine');
+const { chooseSkullAIAction: chooseSkullAI } = require('./src/skullAI');
+const azulEngine = require('./src/azulEngine');
+const { chooseAzulAIAction: chooseAzulAI } = require('./src/azulAI');
+
+const GAMES = {
+  'gem-merchant': { name: '宝石商人', engine: gemEngine, ai: chooseGemAI },
+  'for-sale':     { name: '房地产大亨', engine: forSaleEngine, ai: chooseForSaleAI },
+  'love-letter':  { name: '情书', engine: loveLetterEngine, ai: chooseLoveLetterAI },
+  'skull':        { name: '骷髅牌', engine: skullEngine, ai: chooseSkullAI },
+  'azul':         { name: '花砖物语', engine: azulEngine, ai: chooseAzulAI },
+};
 
 const PORT = Number(process.env.PORT) || 3000;
 const app = express();
@@ -27,8 +41,8 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.get('/health', (_req, res) => {
   res.status(200).json({
     ok: true,
-    service: 'boardgame-hub-online',
-    games: ['gem-merchant', 'for-sale'],
+    service: 'fangcun-boardgame-hub',
+    games: Object.keys(GAMES),
     rooms: rooms.rooms.size,
     uptime: Math.floor(process.uptime()),
   });
@@ -36,11 +50,8 @@ app.get('/health', (_req, res) => {
 
 app.get('/api/meta', (_req, res) => {
   res.json({
-    name: '好友桌游厅',
-    games: [
-      { id: 'gem-merchant', name: '宝石商人', min: 2, max: 4 },
-      { id: 'for-sale', name: '房地产大亨', min: 2, max: 4 },
-    ],
+    name: '方寸桌游局',
+    games: Object.entries(GAMES).map(([id, g]) => ({ id, name: g.name, min: 2, max: 4 })),
   });
 });
 
@@ -48,34 +59,37 @@ app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-function getEngine(gameType) {
-  return gameType === 'for-sale' ? forSaleEngine : gemEngine;
+function getGameDef(gameType) {
+  return GAMES[gameType] || GAMES['gem-merchant'];
 }
 
 function clearTimers(room) {
-  if (room.aiTimer) {
-    clearTimeout(room.aiTimer);
-    room.aiTimer = null;
-  }
-  if (room.revealTimer) {
-    clearTimeout(room.revealTimer);
-    room.revealTimer = null;
-  }
+  if (room.aiTimer) { clearTimeout(room.aiTimer); room.aiTimer = null; }
+  if (room.revealTimer) { clearTimeout(room.revealTimer); room.revealTimer = null; }
 }
 
 function broadcastRoom(room) {
   if (!room) return;
   const lobby = rooms.serializeRoomLobby(room);
-  const engine = getEngine(room.gameType);
+  const { engine } = getGameDef(room.gameType);
   for (const member of room.members) {
     if (member.isAI || !member.socketId) continue;
     const gameView = room.game ? engine.sanitizeStateForPlayer(room.game, member.id) : null;
-    io.to(member.socketId).emit('room:update', {
-      room: lobby,
-      youId: member.id,
-      game: gameView,
-    });
+    io.to(member.socketId).emit('room:update', { room: lobby, youId: member.id, game: gameView });
   }
+}
+
+function runAndBroadcast(room, playerId, action) {
+  const { engine } = getGameDef(room.gameType);
+  const res = engine.applyAction(room.game, playerId, action);
+  if (!res.ok) {
+    console.error(`[${room.gameType}] AI action rejected:`, res.error, action);
+    return;
+  }
+  if (room.game.phase === 'finished') room.status = 'finished';
+  room.updatedAt = Date.now();
+  broadcastRoom(room);
+  scheduleNext(room);
 }
 
 function scheduleNext(room) {
@@ -86,90 +100,94 @@ function scheduleNext(room) {
     return;
   }
 
-  // 房地产大亨
-  if (room.gameType === 'for-sale') {
-    if (room.game.phase === 'reveal') {
-      room.revealTimer = setTimeout(() => {
-        room.revealTimer = null;
-        if (!room.game || room.game.phase !== 'reveal') return;
-        forSaleEngine.continueAfterReveal(room.game);
-        if (room.game.phase === 'finished') room.status = 'finished';
-        room.updatedAt = Date.now();
-        broadcastRoom(room);
-        scheduleNext(room);
-      }, 3400);
-      return;
-    }
+  const gt = room.gameType;
+  const { engine, ai } = getGameDef(gt);
 
-    if (room.game.phase === 'bidding') {
-      const current = room.game.players[room.game.currentPlayerIndex];
-      if (!current || !current.isAI) return;
-      room.aiTimer = setTimeout(() => {
-        room.aiTimer = null;
-        if (!room.game || room.game.phase !== 'bidding') return;
-        const active = room.game.players[room.game.currentPlayerIndex];
-        if (!active || !active.isAI) return;
-        const action = chooseForSaleAIAction(room.game, active);
-        if (action) {
-          const res = forSaleEngine.applyAction(room.game, active.id, action);
-          if (!res.ok) console.error('ForSale AI bid rejected:', res.error, action);
-          if (room.game.phase === 'finished') room.status = 'finished';
-          room.updatedAt = Date.now();
-          broadcastRoom(room);
-          scheduleNext(room);
-        }
-      }, 850);
-      return;
-    }
-
-    if (room.game.phase === 'selling') {
-      const pendingAIs = room.game.players.filter(
-        (p) => p.isAI && !room.game.pendingSells[p.id]
-      );
-      if (pendingAIs.length === 0) return;
-      room.aiTimer = setTimeout(() => {
-        room.aiTimer = null;
-        if (!room.game || room.game.phase !== 'selling') return;
-        const ai = room.game.players.find((p) => p.isAI && !room.game.pendingSells[p.id]);
-        if (!ai) return;
-        const action = chooseForSaleAIAction(room.game, ai);
-        if (action) {
-          const res = forSaleEngine.applyAction(room.game, ai.id, action);
-          if (!res.ok) console.error('ForSale AI sell rejected:', res.error, action);
-          room.updatedAt = Date.now();
-          broadcastRoom(room);
-          scheduleNext(room);
-        }
-      }, 650);
-      return;
-    }
+  // 自动倒计时过场阶段
+  if (gt === 'for-sale' && room.game.phase === 'reveal') {
+    room.revealTimer = setTimeout(() => {
+      room.revealTimer = null;
+      if (!room.game || room.game.phase !== 'reveal') return;
+      forSaleEngine.continueAfterReveal(room.game);
+      if (room.game.phase === 'finished') room.status = 'finished';
+      room.updatedAt = Date.now();
+      broadcastRoom(room);
+      scheduleNext(room);
+    }, 3400);
     return;
   }
 
-  // 宝石商人
+  if (gt === 'love-letter' && room.game.phase === 'round_end') {
+    room.revealTimer = setTimeout(() => {
+      room.revealTimer = null;
+      if (!room.game || room.game.phase !== 'round_end') return;
+      loveLetterEngine.continueNextRound(room.game);
+      room.updatedAt = Date.now();
+      broadcastRoom(room);
+      scheduleNext(room);
+    }, 4500);
+    return;
+  }
+
+  if (gt === 'skull' && room.game.phase === 'round_end') {
+    room.revealTimer = setTimeout(() => {
+      room.revealTimer = null;
+      if (!room.game || room.game.phase !== 'round_end') return;
+      skullEngine.applyAction(room.game, 'system', { type: 'next_round' });
+      room.updatedAt = Date.now();
+      broadcastRoom(room);
+      scheduleNext(room);
+    }, 4000);
+    return;
+  }
+
+  // 并行阶段 AI（For Sale 卖房 / Skull 首垫）
+  if (gt === 'for-sale' && room.game.phase === 'selling') {
+    const pending = room.game.players.find((p) => p.isAI && !room.game.pendingSells[p.id]);
+    if (!pending) return;
+    room.aiTimer = setTimeout(() => {
+      room.aiTimer = null;
+      if (!room.game || room.game.phase !== 'selling') return;
+      const p = room.game.players.find((x) => x.isAI && !room.game.pendingSells[x.id]);
+      if (!p) return;
+      const action = ai(room.game, p);
+      if (action) runAndBroadcast(room, p.id, action);
+    }, 650);
+    return;
+  }
+
+  if (gt === 'skull' && room.game.phase === 'setup') {
+    const pending = room.game.players.find((p) => p.isAI && p.alive && p.stack.length === 0);
+    if (!pending) return;
+    room.aiTimer = setTimeout(() => {
+      room.aiTimer = null;
+      if (!room.game || room.game.phase !== 'setup') return;
+      const p = room.game.players.find((x) => x.isAI && x.alive && x.stack.length === 0);
+      if (!p) return;
+      const action = ai(room.game, p);
+      if (action) runAndBroadcast(room, p.id, action);
+    }, 600);
+    return;
+  }
+
+  // 串行回合 AI
   const current = room.game.players[room.game.currentPlayerIndex];
   if (!current || !current.isAI) return;
+
+  const delay = gt === 'skull' ? 950 : gt === 'love-letter' ? 1050 : gt === 'azul' ? 850 : 880;
   room.aiTimer = setTimeout(() => {
     room.aiTimer = null;
     if (!room.game || room.game.phase === 'finished') return;
     const active = room.game.players[room.game.currentPlayerIndex];
     if (!active || !active.isAI) return;
-
-    const action = chooseGemAIAction(room.game, active);
-    if (action) {
-      const res = gemEngine.applyAction(room.game, active.id, action);
-      if (!res.ok) console.error('Gem AI action rejected:', res.error, action);
-      if (room.game.phase === 'finished') room.status = 'finished';
-      room.updatedAt = Date.now();
-      broadcastRoom(room);
-      scheduleNext(room);
-    }
-  }, 900);
+    const action = ai(room.game, active);
+    if (action) runAndBroadcast(room, active.id, action);
+  }, delay);
 }
 
 function startGameInRoom(room) {
   clearTimers(room);
-  const engine = getEngine(room.gameType);
+  const { engine } = getGameDef(room.gameType);
   room.game = engine.createInitialGame(
     room.members.map((m) => ({ id: m.id, name: m.name, isAI: m.isAI }))
   );
@@ -194,12 +212,10 @@ io.on('connection', (socket) => {
         socketId: socket.id,
       });
       socket.join(room.code);
-      if (typeof cb === 'function') {
-        cb({ ok: true, code: room.code, playerId, token, gameType: room.gameType });
-      }
+      cb && cb({ ok: true, code: room.code, playerId, token, gameType: room.gameType });
       broadcastRoom(room);
     } catch (err) {
-      if (typeof cb === 'function') cb({ ok: false, error: err.message || '创建房间失败' });
+      cb && cb({ ok: false, error: err.message || '创建房间失败' });
     }
   });
 
@@ -228,18 +244,18 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:addAI', (_payload, cb) => {
-    const session = rooms.getSession(socket.id);
-    if (!session) return cb && cb({ ok: false, error: '未加入房间' });
-    const res = rooms.addAI(session.roomCode, session.playerId);
+    const s = rooms.getSession(socket.id);
+    if (!s) return cb && cb({ ok: false, error: '未加入房间' });
+    const res = rooms.addAI(s.roomCode, s.playerId);
     if (!res.ok) return cb && cb(res);
     broadcastRoom(res.room);
     cb && cb({ ok: true });
   });
 
   socket.on('room:removeMember', (payload = {}, cb) => {
-    const session = rooms.getSession(socket.id);
-    if (!session) return cb && cb({ ok: false, error: '未加入房间' });
-    const res = rooms.removeMember(session.roomCode, session.playerId, payload.memberId);
+    const s = rooms.getSession(socket.id);
+    if (!s) return cb && cb({ ok: false, error: '未加入房间' });
+    const res = rooms.removeMember(s.roomCode, s.playerId, payload.memberId);
     if (!res.ok) return cb && cb(res);
     if (res.removed && res.removed.socketId) {
       io.to(res.removed.socketId).emit('room:kicked', { reason: '房主已将你移出房间' });
@@ -249,18 +265,18 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:setMaxPlayers', (payload = {}, cb) => {
-    const session = rooms.getSession(socket.id);
-    if (!session) return cb && cb({ ok: false, error: '未加入房间' });
-    const res = rooms.setMaxPlayers(session.roomCode, session.playerId, payload.maxPlayers);
+    const s = rooms.getSession(socket.id);
+    if (!s) return cb && cb({ ok: false, error: '未加入房间' });
+    const res = rooms.setMaxPlayers(s.roomCode, s.playerId, payload.maxPlayers);
     if (!res.ok) return cb && cb(res);
     broadcastRoom(res.room);
     cb && cb({ ok: true });
   });
 
   socket.on('room:setGameType', (payload = {}, cb) => {
-    const session = rooms.getSession(socket.id);
-    if (!session) return cb && cb({ ok: false, error: '未加入房间' });
-    const res = rooms.setGameType(session.roomCode, session.playerId, payload.gameType);
+    const s = rooms.getSession(socket.id);
+    if (!s) return cb && cb({ ok: false, error: '未加入房间' });
+    const res = rooms.setGameType(s.roomCode, s.playerId, payload.gameType);
     if (!res.ok) return cb && cb(res);
     broadcastRoom(res.room);
     cb && cb({ ok: true });
@@ -273,11 +289,11 @@ io.on('connection', (socket) => {
   });
 
   socket.on('game:start', (_payload, cb) => {
-    const session = rooms.getSession(socket.id);
-    if (!session) return cb && cb({ ok: false, error: '未加入房间' });
-    const room = rooms.getRoom(session.roomCode);
+    const s = rooms.getSession(socket.id);
+    if (!s) return cb && cb({ ok: false, error: '未加入房间' });
+    const room = rooms.getRoom(s.roomCode);
     if (!room) return cb && cb({ ok: false, error: '房间不存在' });
-    if (room.hostId !== session.playerId) return cb && cb({ ok: false, error: '只有房主可以开始游戏' });
+    if (room.hostId !== s.playerId) return cb && cb({ ok: false, error: '只有房主可以开始游戏' });
     if (room.members.length < 2) return cb && cb({ ok: false, error: '至少需要 2 位玩家（可先添加 AI 机器人）' });
     try {
       startGameInRoom(room);
@@ -288,22 +304,22 @@ io.on('connection', (socket) => {
   });
 
   socket.on('game:rematch', (_payload, cb) => {
-    const session = rooms.getSession(socket.id);
-    if (!session) return cb && cb({ ok: false, error: '未加入房间' });
-    const room = rooms.getRoom(session.roomCode);
+    const s = rooms.getSession(socket.id);
+    if (!s) return cb && cb({ ok: false, error: '未加入房间' });
+    const room = rooms.getRoom(s.roomCode);
     if (!room) return cb && cb({ ok: false, error: '房间不存在' });
-    if (room.hostId !== session.playerId) return cb && cb({ ok: false, error: '只有房主可以发起再来一局' });
+    if (room.hostId !== s.playerId) return cb && cb({ ok: false, error: '只有房主可以发起再来一局' });
     if (room.members.length < 2) return cb && cb({ ok: false, error: '至少需要 2 位玩家' });
     startGameInRoom(room);
     cb && cb({ ok: true });
   });
 
   socket.on('game:backToLobby', (_payload, cb) => {
-    const session = rooms.getSession(socket.id);
-    if (!session) return cb && cb({ ok: false, error: '未加入房间' });
-    const room = rooms.getRoom(session.roomCode);
+    const s = rooms.getSession(socket.id);
+    if (!s) return cb && cb({ ok: false, error: '未加入房间' });
+    const room = rooms.getRoom(s.roomCode);
     if (!room) return cb && cb({ ok: false, error: '房间不存在' });
-    if (room.hostId !== session.playerId) return cb && cb({ ok: false, error: '只有房主可以返回房间大厅' });
+    if (room.hostId !== s.playerId) return cb && cb({ ok: false, error: '只有房主可以返回房间大厅' });
     clearTimers(room);
     room.game = null;
     room.status = 'waiting';
@@ -313,13 +329,13 @@ io.on('connection', (socket) => {
   });
 
   socket.on('game:action', (action = {}, cb) => {
-    const session = rooms.getSession(socket.id);
-    if (!session) return cb && cb({ ok: false, error: '未加入房间' });
-    const room = rooms.getRoom(session.roomCode);
+    const s = rooms.getSession(socket.id);
+    if (!s) return cb && cb({ ok: false, error: '未加入房间' });
+    const room = rooms.getRoom(s.roomCode);
     if (!room || !room.game) return cb && cb({ ok: false, error: '对局尚未开始' });
 
-    const engine = getEngine(room.gameType);
-    const res = engine.applyAction(room.game, session.playerId, action);
+    const { engine } = getGameDef(room.gameType);
+    const res = engine.applyAction(room.game, s.playerId, action);
     if (!res.ok) return cb && cb(res);
     if (room.game.phase === 'finished') room.status = 'finished';
     room.updatedAt = Date.now();
@@ -337,5 +353,5 @@ io.on('connection', (socket) => {
 setInterval(() => rooms.cleanupExpired(), 15 * 60 * 1000).unref();
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Boardgame Hub server listening on http://0.0.0.0:${PORT}`);
+  console.log(`Fangcun Boardgame Hub listening on http://0.0.0.0:${PORT}`);
 });

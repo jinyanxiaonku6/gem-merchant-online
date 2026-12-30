@@ -4,6 +4,7 @@ const crypto = require('crypto');
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const AI_NAMES = ['达·芬奇', '米开朗基罗', '拉斐尔', '波提切利', '美第奇管家'];
+const VALID_GAMES = ['gem-merchant', 'for-sale', 'love-letter', 'skull', 'azul'];
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000; // 6 小时无活动清理
 
 class RoomManager {
@@ -36,7 +37,7 @@ class RoomManager {
     this.cleanupExpired();
     const code = this.generateRoomCode();
     const clampedMax = Math.min(4, Math.max(2, Number(maxPlayers) || 4));
-    const validType = gameType === 'for-sale' ? 'for-sale' : 'gem-merchant';
+    const validType = VALID_GAMES.includes(gameType) ? gameType : 'gem-merchant';
     const playerId = 'p_' + crypto.randomBytes(6).toString('hex');
     const token = this.generateToken();
 
@@ -179,7 +180,7 @@ class RoomManager {
     if (!room) return { ok: false, error: '房间不存在' };
     if (room.hostId !== requesterId) return { ok: false, error: '只有房主可以切换游戏' };
     if (room.status !== 'waiting') return { ok: false, error: '游戏开始后无法切换游戏' };
-    if (gameType !== 'gem-merchant' && gameType !== 'for-sale') {
+    if (!VALID_GAMES.includes(gameType)) {
       return { ok: false, error: '不支持的游戏类型' };
     }
     room.gameType = gameType;

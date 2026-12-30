@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: gem-merchant-online
+    name: dafeiyueatjimi
     runtime: node
     plan: free
     region: singapore

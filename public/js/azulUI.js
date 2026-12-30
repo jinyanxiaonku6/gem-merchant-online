@@ -209,9 +209,13 @@ export function renderAzulScreen({ room, game, youId, pick }) {
           </div>
           <span class="score-badge">${p.score}分</span>
         </div>
-        <div class="az-mini-wall">${miniWall}</div>
-        <div class="az-opp-lines">${activeLines || '<span class="muted">图案行空</span>'}</div>
-        <div class="az-opp-floor">地板：${p.floor.length} 格</div>
+        <div class="az-opp-body">
+          <div class="az-mini-wall">${miniWall}</div>
+          <div class="az-opp-meta">
+            <div class="az-opp-lines">${activeLines || '<span class="muted">图案行空</span>'}</div>
+            <div class="az-opp-floor">地板：${p.floor.length} 格</div>
+          </div>
+        </div>
       </div>
     `;
   }).join('');

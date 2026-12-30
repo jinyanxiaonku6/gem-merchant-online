@@ -99,7 +99,7 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
 /* Toast & Banner */
 .toast-container {
   position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-  z-index: 250; display: flex; flex-direction: column; align-items: center; gap: 7px; pointer-events: none;
+  z-index: 300; display: flex; flex-direction: column; align-items: center; gap: 7px; pointer-events: none;
 }
 .toast {
   background: rgba(8, 22, 17, 0.95); border: 1px solid var(--border-strong); color: var(--text);
@@ -777,6 +777,8 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
 .log-turn { font-size: 10px; color: var(--text-muted); margin-right: 5px; }
 
 .modal { position: fixed; inset: 0; z-index: 220; display: flex; align-items: center; justify-content: center; padding: 16px; }
+#rules-modal { z-index: 250; }
+#history-modal { z-index: 260; }
 .modal-backdrop { position: absolute; inset: 0; background: rgba(2,10,7,0.74); backdrop-filter: blur(4px); }
 .modal-card {
   position: relative; z-index: 1; width: min(460px, 100%); max-height: 90vh; overflow-y: auto;
@@ -1453,14 +1455,17 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
 
 .az-opponents-row {
   flex: 0 0 auto; margin: 0 12px 8px; display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px;
 }
 .az-opp-card {
   background: rgba(8, 26, 38, 0.9); border: 1px solid rgba(125,211,252,0.28);
-  border-radius: 11px; padding: 7px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border-radius: 11px; padding: 7px 10px; display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  min-width: 0; overflow: hidden;
 }
+.az-opp-body { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.az-opp-meta { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .az-opp-card.active-turn { border-color: #fde047; }
-.az-mini-wall { display: grid; grid-template-columns: repeat(5, 8px); gap: 2px; }
+.az-mini-wall { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, 8px); gap: 2px; }
 .az-mw-dot { width: 8px; height: 8px; border-radius: 2px; background: rgba(255,255,255,0.12); display: block; }
 .az-mw-dot.on.c-blue { background: #3b82f6; }
 .az-mw-dot.on.c-yellow { background: #f59e0b; }

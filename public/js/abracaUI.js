@@ -150,7 +150,6 @@ function triggerSpellCastVfx(item, youId, spells) {
             <polyline points="68,0 56,34 72,62 48,96 64,126 52,160" fill="none" stroke="#fecdd3" stroke-width="4" stroke-linejoin="round"/>
             <polyline points="68,0 56,34 72,62 48,96 64,126 52,160" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
           </svg>
-          <span class="ab-shatter-stamp">${v === 1 ? '巨龙反噬 · 牌毁' : '手里没有 · 牌毁'}</span>
           ${shards}
         </div>
         <div class="ab-vfx-banner miss">

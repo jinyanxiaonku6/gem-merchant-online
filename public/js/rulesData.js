@@ -77,7 +77,7 @@ export const RULES_DATA = {
     `,
     detailed: `
       <div class="rule-block">
-        <h4>一、配件与开局设置（严格对齐官方规则）</h4>
+        <h4>一、配件与开局设置</h4>
         <ul>
           <li><strong>房产卡（30 张）</strong>：编号 <strong>1–30</strong> 各 1 张（数值越大越优质）。</li>
           <li><strong>支票卡（30 张）</strong>：<strong>$0k</strong> 以及 <strong>$2k–$15k</strong> 各 2 张（共 15 档，<strong>跳过 $1k</strong>）。</li>
@@ -91,7 +91,7 @@ export const RULES_DATA = {
           <li>轮到你时二选一：
             <ul>
               <li><strong>加价</strong>：给出严格高于当前全场最高叫价的整数（不可超过自身剩余现金）。</li>
-              <li><strong>放弃</strong>：立即拿走场上<strong>剩余最小数字</strong>的房产，并仅支付你本轮个人最高叫价的<strong>一半（向下取整）</strong>（例：叫 $5k 放弃实付 $2k；未叫过价放弃则 $0k 免费捡漏）。</li>
+              <li><strong>放弃</strong>：立即拿走场上<strong>剩余最小数字</strong>的房产，并仅支付你本轮个人最高叫价的<strong>一半（向下取整）</strong>（例：叫 $5k 放弃实付 $2k；未叫过价放弃则 $0k 免费获得）。</li>
             </ul>
           </li>
           <li>当场上仅剩最后 1 名未放弃玩家时，其自动拿走剩余最大房产并<strong>全额支付</strong>自身叫价。全部房产拍完进入第二阶段。</li>
@@ -134,7 +134,7 @@ export const RULES_DATA = {
         <h4>一、牌库与开局设置</h4>
         <ul>
           <li>全副共 <strong>16 张角色牌</strong>。每小局洗匀后先<strong>暗移除 1 张</strong>（2 人局额外<strong>明置移除 3 张</strong>放于桌面供推理），再发给每位玩家 1 张起始手牌。</li>
-          <li><strong>获胜目标（官方经典 16 张版）</strong>：2 人局率先赢得 <strong>7 枚</strong>蜡封；3 人局 <strong>5 枚</strong>；4 人局 <strong>4 枚</strong>。</li>
+          <li><strong>获胜目标</strong>：2 人局率先赢得 <strong>7 枚</strong>蜡封；3 人局 <strong>5 枚</strong>；4 人局 <strong>4 枚</strong>。</li>
         </ul>
       </div>
       <div class="rule-block">
@@ -314,7 +314,7 @@ export const RULES_DATA = {
     brief: `
       <div class="rule-block">
         <h4>一句话玩法</h4>
-        <p>每人开局 <strong>$100k</strong>（<strong>按官方屏风规则全程保密</strong>），打 <strong>4 季</strong>。轮流当卖家上拍画作，<strong>哪位画家本季摆得多就能涨价变现</strong>，4 季后总现金最多者胜。</p>
+        <p>每人开局 <strong>$100k</strong>（<strong>屏风保密，仅本人可见</strong>），打 <strong>4 季</strong>。轮流当卖家上拍画作，<strong>哪位画家本季摆得多就能涨价变现</strong>，4 季后总现金最多者胜。</p>
       </div>
       <div class="rule-block">
         <h4>核心机制速记</h4>
@@ -329,13 +329,13 @@ export const RULES_DATA = {
       <div class="rule-block">
         <h4>一、画作分布、资金保密与发牌（70 张 · 4 季）</h4>
         <ul>
-          <li><strong>官方 5 位画家顺序（从左到右：并列时靠左优先，因此靠左画作更少以平衡）</strong>：炽金 Lite (12张)、青鸟 Yoko (13张)、绯影 Cristin (14张)、翠格 Gitter (15张)、幽蓝 Krypto (16张)，共 70 张。</li>
-          <li><strong>资金保密（官方屏风规则）</strong>：每人初始现金 <strong>$100k</strong>，按官方规则藏于画廊屏风后，<strong>对局中仅本人可见</strong>，第 4 季结算终局时全员公开比拼总资产。</li>
-          <li><strong>官方发牌数</strong>：5 人局第 1–4 季分别发 <strong>8 / 3 / 3 / 0</strong> 张；4 人局 <strong>9 / 4 / 4 / 0</strong> 张；3 人局 <strong>10 / 6 / 6 / 0</strong> 张（完全对齐官方规则；2 人局为联机适配 12 / 6 / 6 / 0 张）。上季未打完的手牌保留至下季，第 4 季不补发新牌。</li>
+          <li><strong>5 位画家顺序（从左到右，并列时靠左优先，因此靠左画作更少以平衡）</strong>：炽金 Lite (12张)、青鸟 Yoko (13张)、绯影 Cristin (14张)、翠格 Gitter (15张)、幽蓝 Krypto (16张)，共 70 张。</li>
+          <li><strong>资金保密</strong>：每人初始现金 <strong>$100k</strong>，藏于画廊屏风后，<strong>对局中仅本人可见</strong>，第 4 季结算终局时全员公开比拼总资产。</li>
+          <li><strong>各季发牌数</strong>：5 人局第 1–4 季分别发 <strong>8 / 3 / 3 / 0</strong> 张；4 人局 <strong>9 / 4 / 4 / 0</strong> 张；3 人局 <strong>10 / 6 / 6 / 0</strong> 张；2 人局 <strong>12 / 6 / 6 / 0</strong> 张。上季未打完的手牌保留至下季，第 4 季不补发新牌。</li>
         </ul>
       </div>
       <div class="rule-block">
-        <h4>二、5 种拍卖方式完整规则（严格对齐官方规则书）</h4>
+        <h4>二、5 种拍卖方式完整规则</h4>
         <table class="rules-table">
           <thead><tr><th>方式</th><th>规则详解</th></tr></thead>
           <tbody>
@@ -401,7 +401,7 @@ export const RULES_DATA = {
         </table>
       </div>
       <div class="rule-block">
-        <h4>三、连锁限制、巨龙反噬与计分（严格对齐官方规则）</h4>
+        <h4>三、连锁限制、巨龙反噬与计分</h4>
         <ul>
           <li>每回合<strong>至少须尝试施法 1 次</strong>。成功后可随时点击「结束回合」补满 5 石，也可继续连锁施法——但下一次喊出的法术编号<strong>必须大于或等于刚成功施放的编号</strong>。</li>
           <li><strong>出包与巨龙反噬</strong>：喊出自己没有的 2–8 号法术扣 <strong>1 血</strong>；若喊错 <strong>1 号古代巨龙</strong>，触发巨龙反噬须<strong>掷骰自扣 1–3 血</strong>！出包后回合立即结束（未阵亡则补满 5 石）。</li>
@@ -413,7 +413,7 @@ export const RULES_DATA = {
 
   survive: {
     name: '逃离绝命岛',
-    subtitle: 'Survive: Escape from Atlantis · 2–4 人 · 官方远洋暗分版',
+    subtitle: 'Survive: Escape from Atlantis · 2–4 人 · 远洋沉岛求生',
     brief: `
       <div class="rule-block">
         <h4>一句话玩法</h4>
@@ -430,14 +430,14 @@ export const RULES_DATA = {
     `,
     detailed: `
       <div class="rule-block">
-        <h4>一、13×13 远洋棋盘与官方轮流布放</h4>
+        <h4>一、13×13 远洋棋盘与开局轮流布放</h4>
         <ul>
           <li><strong>163 格大海域 + 40 块海岛</strong>：<strong>16 沙滩</strong>、<strong>16 森林</strong>、<strong>8 山脉</strong>（随机铺于中央，山脉含 1 块<strong>火山爆发</strong>）。岛屿外缘至四角安全岛均为 <strong>5 格远洋航程</strong>，紧邻安全岛的珊瑚格为登岸水域；中央海湾与四角航道初始巡游 <strong>5 条海蛇</strong>。</li>
-          <li><strong>官方布放与绝对暗分规则</strong>：每人 10 名探险者（<code>6×1, 5×1, 4×1, 3×2, 2×2, 1×3</code>，总 28 分）。开局顺时针轮流挑选分值放到空岛屿上（每格限 1 人），再轮流在紧邻陆地的近海放每人 2 艘空船。<strong>探险者一旦落子，包括本人在内全员均不可再偷看分值，直至终局统一揭晓！</strong></li>
+          <li><strong>轮流布放与暗分规则</strong>：每人 10 名探险者（<code>6×1, 5×1, 4×1, 3×2, 2×2, 1×3</code>，总 28 分）。开局顺时针轮流挑选分值放到空岛屿上（每格限 1 人），再轮流在紧邻陆地的近海放每人 2 艘空船。<strong>探险者一旦落子，包括本人在内全员均不可再偷看分值，直至终局统一揭晓！</strong></li>
         </ul>
       </div>
       <div class="rule-block">
-        <h4>二、回合 3 阶段完整规则（严格对齐 30 周年官方规则）</h4>
+        <h4>二、回合 3 阶段完整规则</h4>
         <ol>
           <li><strong>移动阶段（共 3 点移动力 + 可选 1 张行动秘宝）</strong>：
             <ul>
@@ -446,7 +446,7 @@ export const RULES_DATA = {
               <li><strong>游泳限制与登安全岛</strong>：水中游泳者每回合最多移动 <strong>1 格</strong>（打出海豚护送可提至 3 格），且只能在<strong>同一海域格</strong>登船。船只不能直接开上安全岛，须靠岸至珊瑚登岸格后，每名探险者各耗 1 步登上安全岛获救。</li>
             </ul>
           </li>
-          <li><strong>沉岛阶段（严格 沙滩 → 森林 → 山脉）</strong>：
+          <li><strong>沉岛阶段（沙滩 → 森林 → 山脉）</strong>：
             <ul>
               <li>必须沉光全部<strong>沙滩</strong>后才可沉<strong>森林</strong>，沉光森林后才可沉<strong>山脉</strong>；岛上探险者全部落水。</li>
               <li><strong>即时事件</strong>：<strong>火山爆发</strong>（立即终局）、<strong>大漩涡</strong>（清空该格与相邻海域格内全部船、人、海怪）、<strong>发现救生船</strong>（生成船且格内最多 3 名落水者自动登船）、<strong>鲨鱼/鲸鱼现身</strong>（生成并立刻攻击）。</li>

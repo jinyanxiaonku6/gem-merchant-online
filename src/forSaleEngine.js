@@ -322,7 +322,7 @@ function applyAction(game, playerId, action) {
       game.roundPassedIds.push(active.id);
 
       const payNote = prevBid === 0
-        ? '免费捡漏'
+        ? '实付 $0k'
         : `原叫价 ${fmtMoney(prevBid)}，半价实付 ${fmtMoney(paid)}`;
       addLog(
         game,

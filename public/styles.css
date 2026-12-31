@@ -18,6 +18,44 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
+/* 全站暗金极简滚动条（告别 Windows 默认亮白厚滚动条） */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.025);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(229, 190, 103, 0.34);
+  border-radius: 999px;
+  transition: background 0.16s ease;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(247, 220, 141, 0.62);
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.ab-theme ::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.38);
+}
+.ab-theme ::-webkit-scrollbar-thumb:hover {
+  background: rgba(253, 224, 71, 0.65);
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(229, 190, 103, 0.36) transparent;
+  }
+}
+
 button, .dev-card, .deck-slot, .token-btn, .noble-tile.clickable {
   touch-action: manipulation;
 }
@@ -2680,6 +2718,7 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
   display: flex;
   flex-direction: column;
   gap: 4px;
+  padding-right: 6px;
 }
 
 /* 清晰小局结算详情卡 & 回看弹窗 */
@@ -3151,4 +3190,558 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 
 @media (max-width: 780px) {
   .ma-ss-grid { grid-template-columns: 1fr; }
+  .fs-feed-txt { white-space: normal; }
+}
+
+/* ==================== 房地产大亨：结构化顶栏与视觉动态条 ==================== */
+.fs-stage-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fs-stage-badge {
+  font-size: 13px;
+  font-weight: 800;
+  color: #1f1606;
+  background: linear-gradient(135deg, #fde68a, #d4a644);
+  padding: 3px 11px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+.fs-stage-badge.sell {
+  color: #052e16;
+  background: linear-gradient(135deg, #6ee7b7, #10b981);
+}
+.fs-deck-pill {
+  font-size: 12px;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.fs-deck-pill b { color: #fde68a; font-weight: 800; }
+.fs-high-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.fs-high-pill strong { font-family: var(--font-serif); font-size: 15px; color: #e2e8f0; }
+.fs-high-pill em { font-style: normal; color: #94a3b8; font-size: 11.5px; }
+.fs-high-pill.has-bid {
+  background: rgba(234, 179, 8, 0.14);
+  border-color: rgba(250, 204, 21, 0.55);
+}
+.fs-high-pill.has-bid strong { color: #fde047; }
+.fs-high-pill.has-bid em { color: #fef08a; font-weight: 700; }
+
+.fs-feed-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: rgba(4, 16, 12, 0.56);
+  border: 1px solid rgba(229, 190, 103, 0.22);
+}
+.fs-feed-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.35;
+  opacity: 0.72;
+}
+.fs-feed-item.latest { opacity: 1; color: #f8fafc; }
+.fs-feed-tag {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+}
+.fs-feed-tag.bid  { background: rgba(234, 179, 8, 0.24); color: #fde047; }
+.fs-feed-tag.pass { background: rgba(56, 189, 248, 0.22); color: #bae6fd; }
+.fs-feed-tag.win  { background: rgba(16, 185, 129, 0.24); color: #6ee7b7; }
+.fs-feed-tag.rnd  { background: rgba(167, 139, 250, 0.22); color: #ddd6fe; }
+.fs-feed-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ==================== 出包魔法师：动态施法特效 & 出包毁牌动画 ==================== */
+.ab-vfx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.ab-vfx-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  animation: abStageFade 1.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes abStageFade {
+  0%   { opacity: 0; }
+  8%   { opacity: 1; }
+  82%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.96); }
+}
+
+/* 通用魔法石大卡片 */
+.ab-vfx-card {
+  position: relative;
+  width: 122px;
+  height: 158px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--sc) 42%, #130b2e) 0%, #0d0822 72%);
+  border: 2px solid color-mix(in srgb, var(--sc) 82%, #ffffff);
+  box-shadow: 0 0 34px color-mix(in srgb, var(--sc) 58%, transparent), inset 0 0 18px rgba(255,255,255,0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  z-index: 3;
+}
+.ab-vfx-cnum {
+  position: absolute;
+  top: 8px;
+  left: 11px;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 900;
+  color: #fde68a;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+.ab-vfx-csigil { display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 0 12px var(--sc)); }
+.ab-vfx-cname { font-size: 15px; font-weight: 900; color: #f8fafc; letter-spacing: 0.04em; text-shadow: 0 2px 8px rgba(0,0,0,0.75); }
+.ab-vfx-ribbon {
+  position: absolute;
+  bottom: -11px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #1f1606;
+  background: linear-gradient(135deg, #fde68a, #f59e0b);
+  padding: 2px 10px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+}
+
+/* 命中出牌展开动画 */
+.ab-vfx-card.hit {
+  animation: abCardPopHit 1.85s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+}
+@keyframes abCardPopHit {
+  0%   { transform: translateY(46px) scale(0.45) rotateY(-65deg); opacity: 0; }
+  18%  { transform: translateY(-6px) scale(1.1) rotateY(0deg); opacity: 1; }
+  30%  { transform: translateY(0) scale(1.03); }
+  80%  { transform: translateY(-2px) scale(1.04); opacity: 1; }
+  100% { transform: translateY(-18px) scale(0.92); opacity: 0; }
+}
+
+/* 冲击波光环 */
+.ab-vfx-wave {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  border: 3px solid var(--sc);
+  box-shadow: 0 0 28px var(--sc);
+  z-index: 1;
+  animation: abWaveExpand 1.25s ease-out 0.14s forwards;
+  opacity: 0;
+}
+.ab-vfx-wave.w2 {
+  animation-delay: 0.34s;
+  border-color: #fde68a;
+}
+@keyframes abWaveExpand {
+  0%   { transform: scale(0.45); opacity: 0.95; }
+  100% { transform: scale(2.85); opacity: 0; }
+}
+
+/* 法术专属动态层 */
+.ab-vfx-fx {
+  position: absolute;
+  width: 360px;
+  height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* 5 闪电暴风：左右劈裂高压电弧 */
+.ab-bolt {
+  position: absolute;
+  width: 190px;
+  height: 76px;
+  filter: drop-shadow(0 0 12px #60a5fa) drop-shadow(0 0 22px #3b82f6);
+  opacity: 0;
+  animation: abBoltFlash 0.95s ease-out 0.16s forwards;
+}
+.ab-bolt.left  { right: calc(50% + 48px); }
+.ab-bolt.right { left: calc(50% + 48px); }
+@keyframes abBoltFlash {
+  0%   { opacity: 0; transform: scaleX(0.2); }
+  18%  { opacity: 1; transform: scaleX(1.05); }
+  32%  { opacity: 0.35; }
+  46%  { opacity: 1; transform: scaleX(1); }
+  75%  { opacity: 0.7; }
+  100% { opacity: 0; }
+}
+
+/* 7 火球术：炽红火球爆裂轰击 */
+.ab-fire-meteor {
+  position: absolute;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fef08a 15%, #f97316 55%, rgba(220,38,38,0) 75%);
+  box-shadow: -38px 0 32px rgba(249, 115, 22, 0.75);
+  animation: abMeteorFly 0.95s cubic-bezier(0.2, 0.9, 0.25, 1) 0.14s forwards;
+  opacity: 0;
+}
+@keyframes abMeteorFly {
+  0%   { transform: translateX(-110px) scale(0.5); opacity: 0; }
+  22%  { opacity: 1; }
+  70%  { transform: translateX(125px) scale(1.35); opacity: 1; }
+  100% { transform: translateX(165px) scale(1.8); opacity: 0; }
+}
+.ab-fire-burst {
+  position: absolute;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.75), rgba(234, 88, 12, 0.45), transparent 72%);
+  opacity: 0;
+  animation: abFireBurst 0.9s ease-out 0.24s forwards;
+}
+@keyframes abFireBurst {
+  0%   { transform: scale(0.3); opacity: 0.95; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+/* 1 古代巨龙 + 通用飞溅火花 */
+.ab-dragon-ring {
+  position: absolute;
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  border: 4px dashed #fb923c;
+  box-shadow: 0 0 34px #dc2626;
+  opacity: 0;
+  animation: abDragonBlast 1.15s ease-out 0.15s forwards;
+}
+.ab-dragon-ring.r2 { border-color: #fde047; animation-delay: 0.3s; }
+@keyframes abDragonBlast {
+  0%   { transform: scale(0.4) rotate(0deg); opacity: 1; }
+  100% { transform: scale(2.9) rotate(110deg); opacity: 0; }
+}
+.ab-spark {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fde047;
+  box-shadow: 0 0 10px #f97316;
+  opacity: 0;
+  animation: abSparkFly 1.05s ease-out 0.2s forwards;
+}
+.ab-spark.hot { background: #fca5a5; box-shadow: 0 0 12px #ef4444; }
+@keyframes abSparkFly {
+  0%   { transform: rotate(var(--a)) translateX(18px) scale(1.2); opacity: 1; }
+  100% { transform: rotate(var(--a)) translateX(var(--d)) scale(0.1); opacity: 0; }
+}
+
+/* 6 暴风雪：向左扫射冰晶雪花 */
+.ab-ice-ring {
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  border: 3px solid #67e8f9;
+  box-shadow: inset 0 0 30px rgba(6, 182, 212, 0.45), 0 0 28px rgba(103, 232, 249, 0.65);
+  opacity: 0;
+  animation: abWaveExpand 1.15s ease-out 0.15s forwards;
+}
+.ab-flake {
+  position: absolute;
+  font-style: normal;
+  font-size: 18px;
+  color: #cffafe;
+  text-shadow: 0 0 10px #22d3ee;
+  opacity: 0;
+  animation: abBlizzardSweep 1.1s ease-out var(--dl) forwards;
+}
+@keyframes abBlizzardSweep {
+  0%   { transform: translate(115px, var(--y)) rotate(0deg) scale(0.7); opacity: 0; }
+  20%  { opacity: 1; }
+  100% { transform: translate(-155px, calc(var(--y) + 22px)) rotate(-200deg) scale(1.15); opacity: 0; }
+}
+
+/* 2 黑暗幽灵：紫雾吸魂 */
+.ab-ghost-ring {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  border: 3px solid #a855f7;
+  box-shadow: 0 0 32px #7e22ce;
+  opacity: 0;
+  animation: abGhostPulse 1.2s ease-in-out 0.12s forwards;
+}
+@keyframes abGhostPulse {
+  0%   { transform: scale(1.9); opacity: 0; }
+  40%  { transform: scale(0.85); opacity: 0.95; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+.ab-wisp {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #d8b4fe;
+  box-shadow: 0 0 12px #a855f7;
+  opacity: 0;
+  animation: abWispDrain 1.05s ease-in 0.18s forwards;
+}
+@keyframes abWispDrain {
+  0%   { transform: rotate(var(--a)) translateX(135px) scale(1.1); opacity: 0; }
+  25%  { opacity: 1; }
+  100% { transform: rotate(calc(var(--a) + 70deg)) translateX(14px) scale(0.3); opacity: 0; }
+}
+
+/* 3 甜蜜梦境 / 8 魔法药水：治愈光环 + 升腾气泡星芒 */
+.ab-heal-ring {
+  position: absolute;
+  width: 145px;
+  height: 145px;
+  border-radius: 50%;
+  border: 3px solid var(--sc);
+  box-shadow: 0 0 30px var(--sc);
+  opacity: 0;
+  animation: abWaveExpand 1.2s ease-out 0.14s forwards;
+}
+.ab-bubble {
+  position: absolute;
+  font-style: normal;
+  font-size: 16px;
+  color: #a7f3d0;
+  text-shadow: 0 0 10px var(--sc);
+  opacity: 0;
+  animation: abBubbleRise 1.15s ease-out var(--dl) forwards;
+}
+.fx-dream .ab-bubble { color: #fbcfe8; font-size: 18px; }
+@keyframes abBubbleRise {
+  0%   { transform: translate(var(--x), 60px) scale(0.6); opacity: 0; }
+  25%  { opacity: 1; }
+  100% { transform: translate(var(--x), -82px) scale(1.2); opacity: 0; }
+}
+
+/* 4 猫头鹰：秘石扫描暗藏 */
+.ab-owl-scan {
+  position: absolute;
+  width: 155px;
+  height: 155px;
+  border-radius: 50%;
+  border: 2.5px dashed #fbbf24;
+  box-shadow: 0 0 28px rgba(245, 158, 11, 0.55);
+  opacity: 0;
+  animation: abDragonBlast 1.2s ease-out 0.14s forwards;
+}
+.ab-owl-stone {
+  position: absolute;
+  top: -12px;
+  right: 42px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #fef3c7;
+  background: linear-gradient(135deg, #d97706, #92400e);
+  border: 1.5px solid #fde68a;
+  padding: 4px 10px;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  animation: abOwlGlide 1.3s ease-out 0.28s forwards;
+}
+@keyframes abOwlGlide {
+  0%   { transform: translateY(20px) scale(0.6); opacity: 0; }
+  28%  { transform: translateY(-10px) scale(1.08); opacity: 1; }
+  80%  { transform: translateY(-18px) scale(1); opacity: 1; }
+  100% { transform: translateY(-38px) scale(0.8); opacity: 0; }
+}
+
+/* ===== 出包毁牌：出牌 → 震裂 → 两半撕裂碎毁飞散 ===== */
+.ab-vfx-backfire {
+  position: absolute;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(244, 63, 94, 0.55) 0%, rgba(153, 27, 27, 0.25) 48%, transparent 72%);
+  opacity: 0;
+  animation: abBackfirePulse 1.15s ease-out 0.42s forwards;
+}
+@keyframes abBackfirePulse {
+  0%   { transform: scale(0.35); opacity: 0.95; }
+  100% { transform: scale(2.8); opacity: 0; }
+}
+.ab-vfx-shatter-wrap {
+  position: relative;
+  width: 122px;
+  height: 158px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+}
+.ab-vfx-half {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+}
+.ab-vfx-half.left {
+  clip-path: polygon(0 0, 58% 0, 44% 100%, 0 100%);
+  animation: abHalfSplitLeft 1.85s cubic-bezier(0.22, 0.9, 0.3, 1) forwards;
+}
+.ab-vfx-half.right {
+  clip-path: polygon(58% 0, 100% 0, 100% 100%, 44% 100%);
+  animation: abHalfSplitRight 1.85s cubic-bezier(0.22, 0.9, 0.3, 1) forwards;
+}
+@keyframes abHalfSplitLeft {
+  0%   { transform: translateY(44px) scale(0.5); opacity: 0; filter: brightness(1); }
+  16%  { transform: translateY(0) scale(1.06); opacity: 1; }
+  26%  { transform: translate(-5px, 0) scale(1.06); border-color: #fb7185; }
+  34%  { transform: translate(5px, -2px) scale(1.06); filter: brightness(1.35) saturate(1.4); }
+  44%  { transform: translate(-4px, 2px) scale(1.05); }
+  54%  { transform: translate(0, 0) scale(1.04); opacity: 1; }
+  88%  { transform: translate(-58px, 26px) rotate(-28deg) scale(0.84); opacity: 0.38; filter: grayscale(0.65) brightness(0.6); }
+  100% { transform: translate(-84px, 46px) rotate(-38deg) scale(0.68); opacity: 0; }
+}
+@keyframes abHalfSplitRight {
+  0%   { transform: translateY(44px) scale(0.5); opacity: 0; filter: brightness(1); }
+  16%  { transform: translateY(0) scale(1.06); opacity: 1; }
+  26%  { transform: translate(-5px, 0) scale(1.06); border-color: #fb7185; }
+  34%  { transform: translate(5px, -2px) scale(1.06); filter: brightness(1.35) saturate(1.4); }
+  44%  { transform: translate(-4px, 2px) scale(1.05); }
+  54%  { transform: translate(0, 0) scale(1.04); opacity: 1; }
+  88%  { transform: translate(62px, 18px) rotate(26deg) scale(0.84); opacity: 0.38; filter: grayscale(0.65) brightness(0.6); }
+  100% { transform: translate(88px, 40px) rotate(36deg) scale(0.68); opacity: 0; }
+}
+.ab-crack-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  filter: drop-shadow(0 0 10px #f43f5e);
+  opacity: 0;
+  animation: abCrackFlash 1.1s ease-out 0.28s forwards;
+}
+@keyframes abCrackFlash {
+  0%   { opacity: 0; transform: scaleY(0.2); }
+  22%  { opacity: 1; transform: scaleY(1); }
+  55%  { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+.ab-shatter-stamp {
+  position: absolute;
+  z-index: 6;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #fff1f2;
+  background: linear-gradient(135deg, #e11d48, #9f1239);
+  border: 1.5px solid #fda4af;
+  padding: 4px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+  box-shadow: 0 6px 22px rgba(225, 29, 72, 0.72);
+  opacity: 0;
+  animation: abStampSlam 1.45s cubic-bezier(0.22, 1, 0.36, 1) 0.3s forwards;
+}
+@keyframes abStampSlam {
+  0%   { transform: scale(2.1) rotate(-14deg); opacity: 0; }
+  18%  { transform: scale(1) rotate(-7deg); opacity: 1; }
+  75%  { transform: scale(1) rotate(-7deg); opacity: 1; }
+  100% { transform: scale(0.86) rotate(-7deg); opacity: 0; }
+}
+.ab-shard {
+  position: absolute;
+  width: 11px;
+  height: 7px;
+  border-radius: 2px;
+  background: linear-gradient(135deg, #fda4af, var(--sc));
+  box-shadow: 0 0 10px #f43f5e;
+  z-index: 4;
+  opacity: 0;
+  animation: abShardFly 1.05s cubic-bezier(0.15, 0.85, 0.3, 1) 0.56s forwards;
+}
+@keyframes abShardFly {
+  0%   { transform: rotate(var(--a)) translateX(8px) rotate(0deg) scale(1); opacity: 1; }
+  100% { transform: rotate(var(--a)) translateX(var(--d)) rotate(var(--r)) scale(0.15); opacity: 0; }
+}
+
+/* 底部战果标语条 */
+.ab-vfx-banner {
+  position: relative;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: min(92vw, 520px);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(10, 6, 28, 0.92);
+  border: 1.5px solid rgba(253, 224, 71, 0.55);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  animation: abBannerPop 1.85s ease forwards;
+}
+.ab-vfx-banner.miss {
+  background: rgba(42, 7, 18, 0.94);
+  border-color: rgba(251, 113, 133, 0.72);
+}
+.ab-vfx-actor { font-size: 13px; font-weight: 800; color: #f8fafc; }
+.ab-vfx-pills { display: inline-flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+@keyframes abBannerPop {
+  0%   { transform: translateY(14px); opacity: 0; }
+  16%  { transform: translateY(0); opacity: 1; }
+  82%  { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-6px); opacity: 0; }
+}
+
+/* 联动席位卡受击红闪 / 回血绿光 */
+.ab-card-damaged {
+  animation: abHitFlash 0.85s ease;
+}
+.ab-card-healed {
+  animation: abHealGlow 0.9s ease;
+}
+@keyframes abHealGlow {
+  0%   { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.85); border-color: #34d399; }
+  40%  { box-shadow: 0 0 22px 4px rgba(52, 211, 153, 0.65); border-color: #6ee7b7; }
+  100% { box-shadow: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ab-vfx-layer { display: none !important; }
 }

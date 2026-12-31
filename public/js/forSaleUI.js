@@ -2,7 +2,7 @@
 
 import { houseSvg, moneySvg } from './forSaleIcons.js';
 import { crownSvg } from './icons.js';
-import { renderLogDrawer } from './logUI.js';
+import { renderLogDrawer, formatRichLogText } from './logUI.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -132,12 +132,33 @@ export function renderForSaleScreen({ room, game, youId, customBid, onCustomBidC
       `;
     }).join('');
 
+    const highBidder = game.highestBidderId
+      ? (game.players.find((p) => p.id === game.highestBidderId) || {}).name || ''
+      : '';
+    const highBidHtml = game.highestBid > 0
+      ? `<div class="fs-high-pill has-bid"><span>最高叫价</span><strong>${fmtMoney(game.highestBid)}</strong><em>${esc(highBidder)}</em></div>`
+      : '<div class="fs-high-pill"><span>最高叫价</span><strong>$0k</strong><em>待开价</em></div>';
+
+    const recentFeed = (game.log || [])
+      .filter((item) => item && item.type !== 'system')
+      .slice(-2)
+      .reverse()
+      .map((item, idx) => {
+        const tag = item.type === 'bid' ? '加价' : item.type === 'pass' ? '弃权拿房' : item.type === 'win_prop' ? '全额拍下' : '新轮';
+        const tagCls = item.type === 'bid' ? 'bid' : item.type === 'pass' ? 'pass' : item.type === 'win_prop' ? 'win' : 'rnd';
+        return `<div class="fs-feed-item ${idx === 0 ? 'latest' : ''}"><span class="fs-feed-tag ${tagCls}">${tag}</span><span class="fs-feed-txt">${formatRichLogText(item.text)}</span></div>`;
+      })
+      .join('');
+
     stageEl.innerHTML = `
       <div class="fs-stage-head">
-        <div class="fs-stage-title">第一阶段 · 公开竞拍买房（剩余牌堆 ${game.remainingPropertyDeck} 张）</div>
-        <div class="fs-high-bid">当前最高叫价：<strong>${fmtMoney(game.highestBid)}</strong>${game.highestBidderId ? `（${esc((game.players.find((p) => p.id === game.highestBidderId) || {}).name || '')}）` : '（无人出价）'}</div>
+        <div class="fs-stage-title-wrap">
+          <span class="fs-stage-badge">第一阶段 · 买房竞拍</span>
+          <span class="fs-deck-pill">余牌 <b>${game.remainingPropertyDeck}</b> 张</span>
+        </div>
+        ${highBidHtml}
       </div>
-      ${game.lastAction ? `<div class="live-feed-line">最新动态：${esc(game.lastAction.text)}</div>` : ''}
+      ${recentFeed ? `<div class="fs-feed-strip">${recentFeed}</div>` : ''}
 
       <div class="fs-market-row">${cardsHtml}</div>
 
@@ -194,9 +215,13 @@ export function renderForSaleScreen({ room, game, youId, customBid, onCustomBidC
 
     stageEl.innerHTML = `
       <div class="fs-stage-head">
-        <div class="fs-stage-title">第二阶段 · 同时暗拍卖房（剩余支票 ${game.remainingCheckDeck} 张）</div>
-        <div class="fs-high-bid">规则：大家亮牌后，<strong>数字越大</strong>拿到的支票越贵！</div>
+        <div class="fs-stage-title-wrap">
+          <span class="fs-stage-badge sell">第二阶段 · 暗拍卖房</span>
+          <span class="fs-deck-pill">余票 <b>${game.remainingCheckDeck}</b> 张</span>
+        </div>
+        <div class="fs-high-pill"><span>结算规则</span><em>亮牌后数字越大拿支票越贵</em></div>
       </div>
+      ${game.lastAction ? `<div class="fs-feed-strip"><div class="fs-feed-item latest"><span class="fs-feed-tag rnd">动态</span><span class="fs-feed-txt">${formatRichLogText(game.lastAction.text)}</span></div></div>` : ''}
 
       <div class="fs-market-row">${checksHtml}</div>
 

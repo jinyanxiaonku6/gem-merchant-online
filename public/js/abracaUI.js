@@ -13,6 +13,191 @@ function spellColor(val) {
   return ['', '#dc2626', '#7e22ce', '#ec4899', '#d97706', '#2563eb', '#06b6d4', '#ea580c', '#10b981'][val] || '#64748b';
 }
 
+function spellKey(val) {
+  return ['', 'dragon', 'ghost', 'dream', 'owl', 'lightning', 'blizzard', 'fireball', 'potion'][val] || 'dragon';
+}
+
+function spellSigilSvg(val) {
+  const svgs = {
+    1: '<svg viewBox="0 0 48 48" width="44" height="44"><path d="M24 6c4 7 12 10 12 20a12 12 0 1 1-24 0c0-6 4-11 6-15 1 4 3 6 5 6-1-5 0-8 1-11z" fill="#fb923c" stroke="#fef08a" stroke-width="2"/><path d="M24 21c3 4 5 7 5 11a5 5 0 1 1-10 0c0-4 2-7 5-11z" fill="#fef08a"/></svg>',
+    2: '<svg viewBox="0 0 48 48" width="44" height="44"><path d="M12 38V22a12 12 0 0 1 24 0v16l-5-4-4 4-3-4-3 4-4-4-5 4z" fill="#c084fc" stroke="#f5d0fe" stroke-width="2"/><circle cx="19" cy="21" r="2.6" fill="#1e1b4b"/><circle cx="29" cy="21" r="2.6" fill="#1e1b4b"/></svg>',
+    3: '<svg viewBox="0 0 48 48" width="44" height="44"><path d="M31 11a14 14 0 1 0 6 24 11 11 0 1 1-6-24z" fill="#f9a8d4" stroke="#fdf2f8" stroke-width="1.8"/><path d="M35 12l1.6 3.8 3.9 1.6-3.9 1.5L35 22.8l-1.5-3.9-3.9-1.5 3.9-1.6z" fill="#fde047"/></svg>',
+    4: '<svg viewBox="0 0 48 48" width="44" height="44"><path d="M13 14l5 5h12l5-5v16a11 11 0 0 1-22 0V14z" fill="#fbbf24" stroke="#fef3c7" stroke-width="1.8"/><circle cx="19" cy="24" r="4.2" fill="#fffbeb"/><circle cx="29" cy="24" r="4.2" fill="#fffbeb"/><circle cx="19" cy="24" r="2" fill="#1e1b4b"/><circle cx="29" cy="24" r="2" fill="#1e1b4b"/><path d="M24 27l-2.6 4h5.2z" fill="#b45309"/></svg>',
+    5: '<svg viewBox="0 0 48 48" width="44" height="44"><path d="M27 5L12 26h10l-3 17 17-23H25z" fill="#93c5fd" stroke="#eff6ff" stroke-width="2" stroke-linejoin="round"/></svg>',
+    6: '<svg viewBox="0 0 48 48" width="44" height="44"><g stroke="#a5f3fc" stroke-width="2.5" stroke-linecap="round"><line x1="24" y1="6" x2="24" y2="42"/><line x1="8" y1="15" x2="40" y2="33"/><line x1="40" y1="15" x2="8" y2="33"/><path d="M20 10l4 4 4-4M20 38l4-4 4 4M11 20l4-2-1-4M37 28l-4 2 1 4M37 20l-4-2 1-4M11 28l4 2-1 4" fill="none"/></g><circle cx="24" cy="24" r="3.5" fill="#ecfeff"/></svg>',
+    7: '<svg viewBox="0 0 48 48" width="44" height="44"><circle cx="25" cy="26" r="12" fill="#f97316" stroke="#fde047" stroke-width="2.2"/><path d="M16 18c-3-4-2-9 2-11 0 4 3 6 7 6 5-5 10-4 12 2-3 0-5 2-6 5" fill="#fb923c"/><circle cx="26" cy="27" r="6" fill="#fef08a"/></svg>',
+    8: '<svg viewBox="0 0 48 48" width="44" height="44"><path d="M19 8h10v4h-2v6l9 13a6 6 0 0 1-5 9H17a6 6 0 0 1-5-9l9-13v-6h-2V8z" fill="#34d399" stroke="#d1fae5" stroke-width="2"/><path d="M15 31h18l2 3a4 4 0 0 1-3 5H16a4 4 0 0 1-3-5l2-3z" fill="#a7f3d0"/><circle cx="22" cy="28" r="1.8" fill="#ecfdf5"/><circle cx="27" cy="24" r="1.4" fill="#ecfdf5"/></svg>',
+  };
+  return svgs[val] || svgs[1];
+}
+
+let lastVfxRoomKey = '';
+let lastVfxLogId = 0;
+let vfxClearTimer = null;
+
+function buildHitEffectMarkup(val) {
+  const k = spellKey(val);
+  if (k === 'lightning') {
+    return `
+      <div class="ab-vfx-fx fx-lightning">
+        <svg class="ab-bolt left" viewBox="0 0 220 80" preserveAspectRatio="none"><polyline points="220,40 165,24 140,46 90,18 60,44 0,34" fill="none" stroke="#93c5fd" stroke-width="5" stroke-linejoin="round"/><polyline points="220,40 165,24 140,46 90,18 60,44 0,34" fill="none" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/></svg>
+        <svg class="ab-bolt right" viewBox="0 0 220 80" preserveAspectRatio="none"><polyline points="0,40 55,22 82,48 134,16 164,45 220,35" fill="none" stroke="#93c5fd" stroke-width="5" stroke-linejoin="round"/><polyline points="0,40 55,22 82,48 134,16 164,45 220,35" fill="none" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/></svg>
+      </div>
+    `;
+  }
+  if (k === 'fireball') {
+    return `
+      <div class="ab-vfx-fx fx-fireball">
+        <div class="ab-fire-meteor"></div>
+        <div class="ab-fire-burst"></div>
+        ${Array.from({ length: 8 }, (_, i) => `<i class="ab-spark" style="--a:${i * 45}deg;--d:${58 + (i % 3) * 20}px"></i>`).join('')}
+      </div>
+    `;
+  }
+  if (k === 'blizzard') {
+    return `
+      <div class="ab-vfx-fx fx-blizzard">
+        <div class="ab-ice-ring"></div>
+        ${Array.from({ length: 10 }, (_, i) => `<i class="ab-flake" style="--y:${-48 + i * 11}px;--dl:${(i % 5) * 0.06}s">❄</i>`).join('')}
+      </div>
+    `;
+  }
+  if (k === 'dragon') {
+    return `
+      <div class="ab-vfx-fx fx-dragon">
+        <div class="ab-dragon-ring r1"></div>
+        <div class="ab-dragon-ring r2"></div>
+        ${Array.from({ length: 10 }, (_, i) => `<i class="ab-spark hot" style="--a:${i * 36}deg;--d:${76 + (i % 2) * 24}px"></i>`).join('')}
+      </div>
+    `;
+  }
+  if (k === 'ghost') {
+    return `
+      <div class="ab-vfx-fx fx-ghost">
+        <div class="ab-ghost-ring"></div>
+        ${Array.from({ length: 8 }, (_, i) => `<i class="ab-wisp" style="--a:${i * 45}deg"></i>`).join('')}
+      </div>
+    `;
+  }
+  if (k === 'dream' || k === 'potion') {
+    return `
+      <div class="ab-vfx-fx fx-${k}">
+        <div class="ab-heal-ring"></div>
+        ${Array.from({ length: 8 }, (_, i) => `<i class="ab-bubble" style="--x:${-68 + i * 20}px;--dl:${(i % 4) * 0.09}s">${k === 'dream' ? '✦' : '●'}</i>`).join('')}
+      </div>
+    `;
+  }
+  return `
+    <div class="ab-vfx-fx fx-owl">
+      <div class="ab-owl-scan"></div>
+      <div class="ab-owl-stone">? 秘石+1</div>
+    </div>
+  `;
+}
+
+function triggerSpellCastVfx(item, youId, spells) {
+  const layer = $('ab-vfx-layer');
+  if (!layer || !item || !item.spellValue) return;
+
+  const v = item.spellValue;
+  const sc = spellColor(v);
+  const spName = item.spellName || (spells[v] && spells[v].name) || `${v}号`;
+  const isMe = Boolean(item.actorId && item.actorId === youId);
+  const actorLabel = `${item.actorName || ''}${isMe ? '(我)' : ''}`;
+  const isMiss = item.outcome === 'miss';
+
+  // 构建战果浮标胶囊
+  const pills = [];
+  if (item.dieResult) pills.push(`<span class="ab-vc-pill die">骰 ${item.dieResult}</span>`);
+  if (item.secretGain) pills.push('<span class="ab-vc-pill owl">偷看秘石 +1</span>');
+  if (Array.isArray(item.hpChanges) && item.hpChanges.length > 0) {
+    for (const ch of item.hpChanges) {
+      const hitMe = ch.id === youId;
+      const tName = hitMe ? '我' : ch.name;
+      if (ch.delta < 0) pills.push(`<span class="ab-vc-pill ${hitMe ? 'dmg-me' : 'dmg'}">${esc(tName)} ${ch.delta}❤</span>`);
+      else if (ch.delta > 0) pills.push(`<span class="ab-vc-pill heal">${esc(tName)} +${ch.delta}❤</span>`);
+    }
+  } else if (!isMiss && (v === 3 || v === 8)) {
+    pills.push('<span class="ab-vc-pill mute">已满血</span>');
+  }
+
+  const cardInner = `
+    <div class="ab-vfx-cnum">${v}</div>
+    <div class="ab-vfx-csigil">${spellSigilSvg(v)}</div>
+    <div class="ab-vfx-cname">${esc(spName)}</div>
+  `;
+
+  if (vfxClearTimer) {
+    clearTimeout(vfxClearTimer);
+    vfxClearTimer = null;
+  }
+
+  if (isMiss) {
+    const shards = Array.from({ length: 10 }, (_, i) => {
+      const angle = (i * 36) + 12;
+      const dist = 70 + (i % 3) * 28;
+      const rot = (i % 2 === 0 ? 1 : -1) * (120 + i * 24);
+      return `<i class="ab-shard" style="--a:${angle}deg;--d:${dist}px;--r:${rot}deg"></i>`;
+    }).join('');
+
+    layer.innerHTML = `
+      <div class="ab-vfx-stage is-miss" style="--sc:${sc}">
+        <div class="ab-vfx-backfire"></div>
+        <div class="ab-vfx-shatter-wrap">
+          <div class="ab-vfx-card ab-vfx-half left">${cardInner}</div>
+          <div class="ab-vfx-card ab-vfx-half right">${cardInner}</div>
+          <svg class="ab-crack-svg" viewBox="0 0 120 160" aria-hidden="true">
+            <polyline points="68,0 56,34 72,62 48,96 64,126 52,160" fill="none" stroke="#fecdd3" stroke-width="4" stroke-linejoin="round"/>
+            <polyline points="68,0 56,34 72,62 48,96 64,126 52,160" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+          <span class="ab-shatter-stamp">${v === 1 ? '巨龙反噬 · 牌毁' : '手里没有 · 牌毁'}</span>
+          ${shards}
+        </div>
+        <div class="ab-vfx-banner miss">
+          <span class="ab-vfx-actor">${esc(actorLabel)} 喊「${v} ${esc(spName)}」出包！</span>
+          <span class="ab-vfx-pills">${pills.join('')}</span>
+        </div>
+      </div>
+    `;
+  } else {
+    layer.innerHTML = `
+      <div class="ab-vfx-stage is-hit fx-${spellKey(v)}" style="--sc:${sc}">
+        <div class="ab-vfx-wave"></div>
+        <div class="ab-vfx-wave w2"></div>
+        ${buildHitEffectMarkup(v)}
+        <div class="ab-vfx-card hit">
+          ${cardInner}
+          <span class="ab-vfx-ribbon">✦ 施法命中</span>
+        </div>
+        <div class="ab-vfx-banner hit">
+          <span class="ab-vfx-actor">${esc(actorLabel)} 施放「${v} ${esc(spName)}」</span>
+          <span class="ab-vfx-pills">${pills.join('')}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  // 联动棋盘上受击/回血玩家卡片抖动与发光
+  if (Array.isArray(item.hpChanges)) {
+    for (const ch of item.hpChanges) {
+      const targetEl = ch.id === youId
+        ? $('ab-my-dashboard')
+        : document.querySelector(`.ab-opp-card[data-ab-pid="${ch.id}"]`);
+      if (!targetEl) continue;
+      const cls = ch.delta < 0 ? 'ab-card-damaged' : 'ab-card-healed';
+      targetEl.classList.remove('ab-card-damaged', 'ab-card-healed');
+      void targetEl.offsetWidth;
+      targetEl.classList.add(cls);
+      setTimeout(() => targetEl.classList.remove(cls), 950);
+    }
+  }
+
+  vfxClearTimer = setTimeout(() => {
+    if (layer) layer.innerHTML = '';
+    vfxClearTimer = null;
+  }, 1950);
+}
+
 export function stoneBadge(val, name = '', blind = false) {
   if (blind) {
     return '<div class="ab-stone blind"><span>?</span><small>盲石</small></div>';
@@ -236,7 +421,7 @@ export function renderAbracaScreen({ room, game, youId, logFilter = 'all' }) {
     const hpHearts = '❤'.repeat(p.hp) + '♡'.repeat(Math.max(0, 6 - p.hp));
     const stonesHtml = p.hand.map((s) => stoneBadge(s.value, spells[s.value].name)).join('');
     return `
-      <div class="ab-opp-card ${isAct ? 'active-turn' : ''}">
+      <div class="ab-opp-card ${isAct ? 'active-turn' : ''}" data-ab-pid="${esc(p.id)}">
         <div class="opp-top">
           <div class="opp-name-wrap">
             <span class="opp-name">${esc(p.name)}</span>
@@ -370,4 +555,18 @@ export function renderAbracaScreen({ room, game, youId, logFilter = 'all' }) {
   `;
 
   renderLogDrawer(game.log, 'R', (item, idx) => renderAbracaLogItem(item, idx, youId, spells));
+
+  // 检测最新施法记录并触发动态出牌/特效/毁牌动画
+  const roomKey = `${room.code}_${game.startedAt || ''}`;
+  const latestLog = game.log && game.log.length > 0 ? game.log[game.log.length - 1] : null;
+  const latestCast = (game.log || []).slice().reverse().find((it) => it && it.spellValue && (it.outcome === 'hit' || it.outcome === 'miss'));
+  if (roomKey !== lastVfxRoomKey) {
+    lastVfxRoomKey = roomKey;
+    const isFresh = latestCast && latestCast.at && (Date.now() - latestCast.at < 2500);
+    lastVfxLogId = isFresh ? (latestCast.id - 1) : (latestLog ? latestLog.id : 0);
+  }
+  if (latestCast && latestCast.id > lastVfxLogId) {
+    lastVfxLogId = latestCast.id;
+    triggerSpellCastVfx(latestCast, youId, spells);
+  }
 }

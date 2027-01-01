@@ -4175,18 +4175,53 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 
 /* 方块恐龙：手机端自然流式防塌缩 */
 @media (max-width: 1023px) {
+  .cb-theme .topbar-left { flex-wrap: wrap; gap: 4px; }
   .cb-players-row {
     display: flex;
     overflow-x: auto;
     padding: 6px 10px;
+    width: 100%;
   }
-  .cb-player-card { flex: 0 0 218px; }
-  .cb-layout { flex: none; height: auto; min-height: auto; padding: 4px 10px 8px; }
-  .cb-stage { flex: none; height: auto; min-height: auto; }
-  .cb-stage-grid { grid-template-columns: 1fr; flex: none; height: auto; }
-  .cb-hand-panel, .cb-dna-panel { flex: none; height: auto; min-height: auto; }
+  .cb-player-card { flex: 0 0 232px; }
+  .cb-player-card .opp-top { flex-wrap: wrap; gap: 4px; }
+  .cb-layout {
+    display: block;
+    flex: none;
+    width: 100%;
+    height: auto;
+    min-height: auto;
+    padding: 4px 10px 8px;
+  }
+  .cb-stage {
+    flex: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: auto;
+  }
+  .cb-stage-grid {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    flex: none;
+    height: auto;
+  }
+  .cb-hand-panel, .cb-dna-panel {
+    flex: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: auto;
+  }
   .cb-hand-cards { flex: none; height: auto; overflow: visible; }
-  .cb-dna-list { flex: none; max-height: 220px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cb-action-bar .btn { width: 100%; }
+  .cb-dna-list {
+    flex: none;
+    max-height: 240px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cb-dna-tile { min-width: 0; }
   .cb-my-dashboard { margin: 0 10px 10px; padding: 8px 10px; }
-  .cb-feed-txt { white-space: normal; }
+  .cb-feed-txt { white-space: normal; word-break: break-word; }
 }

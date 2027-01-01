@@ -28,6 +28,7 @@ import { sound } from './sound.js';
 
 const STORAGE_KEY = 'gem_merchant_session_v1';
 const NAME_KEY = 'gem_merchant_name_v1';
+const CLIENT_ID_KEY = 'fangcun_client_id_v1';
 
 const GAME_NAMES = {
   'gem-merchant': '宝石商人',
@@ -79,6 +80,9 @@ const state = {
   syncCode: getSyncCode(),
   syncBusy: false,
   syncNote: '',
+  roomActionBusy: false,
+  roomActionTimer: null,
+  clientId: null,
   // 音效去重 & 受击状态追踪
   lastLogId: 0,
   lastTurnKey: '',
@@ -110,20 +114,98 @@ function showBanner(msg) {
   state.bannerTimer = setTimeout(() => el.classList.add('hidden'), 3400);
 }
 
-function saveSession(code, token, name) {
+function readCookie(name) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ code, token }));
+    const prefix = `${name}=`;
+    const parts = (document.cookie || '').split(';');
+    for (const part of parts) {
+      const s = part.trim();
+      if (s.startsWith(prefix)) return decodeURIComponent(s.slice(prefix.length));
+    }
+  } catch {}
+  return null;
+}
+
+function writeCookie(name, value, maxAgeSec) {
+  try {
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAgeSec}; SameSite=Lax`;
+  } catch {}
+}
+
+function getOrCreateClientId() {
+  if (state.clientId) return state.clientId;
+  let cid = null;
+  try { cid = localStorage.getItem(CLIENT_ID_KEY); } catch {}
+  if (!cid) cid = readCookie('fc_cid');
+  if (!cid || cid.length < 8) {
+    const rand = (window.crypto && typeof window.crypto.randomUUID === 'function')
+      ? window.crypto.randomUUID().replace(/-/g, '')
+      : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+    cid = `c_${rand.slice(0, 24)}`;
+  }
+  state.clientId = cid;
+  try { localStorage.setItem(CLIENT_ID_KEY, cid); } catch {}
+  writeCookie('fc_cid', cid, 30 * 24 * 3600);
+  return cid;
+}
+
+function saveSession(code, token, name) {
+  const payload = JSON.stringify({ code, token });
+  try {
+    localStorage.setItem(STORAGE_KEY, payload);
     if (name) localStorage.setItem(NAME_KEY, name);
   } catch {}
+  writeCookie('fc_sess', payload, 12 * 3600);
+  if (name) writeCookie('fc_name', name, 30 * 24 * 3600);
 }
 function loadSession() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.code && parsed.token) return parsed;
+    }
+  } catch {}
+  try {
+    const cRaw = readCookie('fc_sess');
+    if (cRaw) {
+      const parsed = JSON.parse(cRaw);
+      if (parsed && parsed.code && parsed.token) return parsed;
+    }
+  } catch {}
+  return null;
 }
 function clearSession() {
   try { localStorage.removeItem(STORAGE_KEY); } catch {}
+  writeCookie('fc_sess', '', 0);
+}
+
+function setRoomActionBusy(busy, label = '') {
+  state.roomActionBusy = busy;
+  if (state.roomActionTimer) {
+    clearTimeout(state.roomActionTimer);
+    state.roomActionTimer = null;
+  }
+  const createBtn = $('btn-create-room');
+  const joinBtn = $('btn-join-room');
+  if (createBtn) {
+    createBtn.disabled = busy;
+    createBtn.textContent = busy && label === 'create' ? '创建中…' : '创建房间';
+  }
+  if (joinBtn) {
+    joinBtn.disabled = busy;
+    joinBtn.textContent = busy && label === 'join' ? '加入中…' : busy && label === 'rejoin' ? '正在回到房间…' : '加入房间';
+  }
+  if (busy) {
+    // 10 秒兜底释放，避免弱网/休眠唤醒丢包导致按钮卡死
+    state.roomActionTimer = setTimeout(() => {
+      state.roomActionBusy = false;
+      state.roomActionTimer = null;
+      if (createBtn) { createBtn.disabled = false; createBtn.textContent = '创建房间'; }
+      if (joinBtn) { joinBtn.disabled = false; joinBtn.textContent = '加入房间'; }
+      showToast('请求超时，服务器可能正在唤醒，请重试', 'error');
+    }, 10000);
+  }
 }
 
 function getMe() {
@@ -189,10 +271,14 @@ function renderWaiting() {
   const gt = room.gameType || 'gem-merchant';
 
   const minP = room.minPlayers || 2;
+  const hostMember = room.members.find((m) => m.id === room.hostId);
+  const hostOffline = Boolean(!isHost && hostMember && !hostMember.isAI && !hostMember.connected);
   $('wait-game-badge').textContent = `当前游戏：${GAME_NAMES[gt] || gt}（${minP}–${room.maxPlayers} 人）`;
   $('wait-room-code').textContent = room.code;
   $('host-controls').classList.toggle('hidden', !isHost);
-  $('guest-wait-hint').classList.toggle('hidden', isHost);
+  $('guest-wait-hint').classList.toggle('hidden', isHost || hostOffline);
+  const offWrap = $('offline-host-wrap');
+  if (offWrap) offWrap.classList.toggle('hidden', !hostOffline);
 
   document.querySelectorAll('[data-wait-game]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.waitGame === gt);
@@ -886,23 +972,56 @@ function initSocket() {
   const setConn = (ok, text) => { $('conn-dot').className = `conn-dot ${ok ? 'online' : 'offline'}`; $('conn-text').textContent = text; state.connected = ok; };
   socket.on('connect', () => {
     setConn(true, '已连接服务器');
+    const cid = getOrCreateClientId();
     const saved = loadSession();
     const urlRoom = (new URLSearchParams(window.location.search).get('room') || '').toUpperCase();
-    if (saved && saved.code && saved.token && (!urlRoom || urlRoom === saved.code)) {
-      socket.emit('room:join', { code: saved.code, token: saved.token, name: $('player-name').value, syncCode: state.syncCode }, (res) => {
-        if (res && res.ok) { state.token = res.token; if (res.reconnected) showToast(`已回到房间 ${res.code}`, 'success'); }
-        else clearSession();
+    if (saved && saved.code && saved.token && (!urlRoom || urlRoom === saved.code) && !state.roomActionBusy) {
+      setRoomActionBusy(true, 'rejoin');
+      socket.emit('room:join', {
+        code: saved.code,
+        token: saved.token,
+        clientId: cid,
+        name: $('player-name').value,
+        syncCode: state.syncCode,
+      }, (res) => {
+        setRoomActionBusy(false);
+        if (res && res.ok) {
+          state.token = res.token;
+          saveSession(res.code, res.token, $('player-name').value.trim());
+          if (res.reconnected) showToast(`已回到房间 ${res.code}`, 'success');
+        } else {
+          clearSession();
+        }
       });
     }
   });
-  socket.on('disconnect', () => setConn(false, '连接中断，重连中…'));
+  socket.on('disconnect', () => {
+    setConn(false, '连接中断，重连中…');
+    if (state.roomActionBusy) setRoomActionBusy(false);
+  });
   socket.on('room:update', handleRoomUpdate);
-  socket.on('room:kicked', (p = {}) => { clearSession(); state.room = null; state.game = null; showScreen('lobby'); showToast(p.reason || '已移出房间', 'error'); });
+  socket.on('room:kicked', (p = {}) => {
+    setRoomActionBusy(false);
+    clearSession();
+    state.room = null;
+    state.game = null;
+    showScreen('lobby');
+    showToast(p.reason || '已移出房间', 'error');
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && socket && !socket.connected) {
+      socket.connect();
+    }
+  });
 }
 
 function bindEvents() {
+  getOrCreateClientId();
   $('lobby-brand-gems').innerHTML = ALL_COLORS.map((c) => gemSvg(c, 26)).join('');
-  try { const n = localStorage.getItem(NAME_KEY); if (n) $('player-name').value = n; } catch {}
+  try {
+    const n = localStorage.getItem(NAME_KEY) || readCookie('fc_name');
+    if (n) $('player-name').value = n;
+  } catch {}
   const urlRoom = new URLSearchParams(window.location.search).get('room');
   if (urlRoom) $('join-code').value = urlRoom.toUpperCase();
 
@@ -913,8 +1032,17 @@ function bindEvents() {
     $('create-game-group').querySelectorAll('.game-pick-btn').forEach((b) => b.classList.toggle('active', b === btn));
   });
   $('btn-create-room').addEventListener('click', () => {
+    if (state.roomActionBusy) return;
+    if (!state.connected) return showToast('正在连接服务器（休眠唤醒约需数秒），请稍候…', 'info');
     const name = $('player-name').value.trim();
-    state.socket.emit('room:create', { name, gameType: state.createGameType, syncCode: state.syncCode }, (res) => {
+    setRoomActionBusy(true, 'create');
+    state.socket.emit('room:create', {
+      name,
+      gameType: state.createGameType,
+      syncCode: state.syncCode,
+      clientId: getOrCreateClientId(),
+    }, (res) => {
+      setRoomActionBusy(false);
       if (!res || !res.ok) return showToast((res && res.error) || '创建失败', 'error');
       state.token = res.token; saveSession(res.code, res.token, name); history.replaceState(null, '', `?room=${res.code}`);
       showToast(`已创建「${GAME_NAMES[res.gameType]}」房间 ${res.code}`, 'success');
@@ -922,14 +1050,24 @@ function bindEvents() {
   });
 
   const doJoin = () => {
+    if (state.roomActionBusy) return;
+    if (!state.connected) return showToast('正在连接服务器（休眠唤醒约需数秒），请稍候…', 'info');
     const name = $('player-name').value.trim();
     const code = $('join-code').value.trim().toUpperCase();
     if (!code) return showToast('请输入 4 位房间码', 'error');
     const saved = loadSession();
-    state.socket.emit('room:join', { code, name, token: saved && saved.code === code ? saved.token : undefined, syncCode: state.syncCode }, (res) => {
+    setRoomActionBusy(true, 'join');
+    state.socket.emit('room:join', {
+      code,
+      name,
+      token: saved && saved.code === code ? saved.token : undefined,
+      clientId: getOrCreateClientId(),
+      syncCode: state.syncCode,
+    }, (res) => {
+      setRoomActionBusy(false);
       if (!res || !res.ok) return showToast((res && res.error) || '加入失败', 'error');
       state.token = res.token; saveSession(res.code, res.token, name); history.replaceState(null, '', `?room=${res.code}`);
-      showToast(`已进入房间 ${res.code}`, 'success');
+      showToast(res.reconnected ? `已回到原席位（房间 ${res.code}）` : `已进入房间 ${res.code}`, 'success');
     });
   };
   $('btn-join-room').addEventListener('click', doJoin);
@@ -940,6 +1078,13 @@ function bindEvents() {
   document.querySelectorAll('[data-wait-game]').forEach((b) => b.addEventListener('click', () => state.socket.emit('room:setGameType', { gameType: b.dataset.waitGame }, (r) => { if (!r.ok) showToast(r.error, 'error'); })));
   $('btn-add-ai').addEventListener('click', () => state.socket.emit('room:addAI', {}, (r) => { if (!r.ok) showToast(r.error, 'error'); }));
   $('btn-start-game').addEventListener('click', () => state.socket.emit('game:start', {}, (r) => { if (!r.ok) showToast(r.error, 'error'); }));
+  const claimBtn = $('btn-claim-host');
+  if (claimBtn) {
+    claimBtn.addEventListener('click', () => state.socket.emit('room:claimHost', {}, (r) => {
+      if (!r || !r.ok) return showToast((r && r.error) || '接管失败', 'error');
+      showToast('你已成为新房主，现在可以开始游戏或管理座位！', 'success');
+    }));
+  }
   $('waiting-seats').addEventListener('click', (e) => { const b = e.target.closest('[data-kick]'); if (b) state.socket.emit('room:removeMember', { memberId: b.dataset.kick }, (r) => { if (!r.ok) showToast(r.error, 'error'); }); });
 
   const leaveRoom = () => state.socket.emit('room:leave', {}, () => { clearSession(); state.room = null; state.game = null; $('banner').classList.add('hidden'); history.replaceState(null, '', '/'); showScreen('lobby'); });

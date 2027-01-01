@@ -47,7 +47,12 @@ class RoomManager {
     return clean || fallback;
   }
 
-  createRoom({ hostName, gameType = 'gem-merchant', socketId, syncCode = null }) {
+  sanitizeClientId(raw) {
+    const s = String(raw || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+    return s.length >= 8 ? s : null;
+  }
+
+  createRoom({ hostName, gameType = 'gem-merchant', socketId, syncCode = null, clientId = null }) {
     this.cleanupExpired();
     const code = this.generateRoomCode();
     const validType = VALID_GAMES.includes(gameType) ? gameType : 'gem-merchant';
@@ -55,6 +60,7 @@ class RoomManager {
     const clampedMax = spec.max;
     const playerId = 'p_' + crypto.randomBytes(6).toString('hex');
     const token = this.generateToken();
+    const cleanClientId = this.sanitizeClientId(clientId);
 
     const room = {
       code,
@@ -67,6 +73,7 @@ class RoomManager {
         {
           id: playerId,
           token,
+          clientId: cleanClientId,
           name: this.sanitizeName(hostName, '房主'),
           syncCode: syncCode || null,
           isAI: false,
@@ -87,7 +94,7 @@ class RoomManager {
     return { room, playerId, token };
   }
 
-  joinRoom({ code, name, token, socketId, syncCode = null }) {
+  joinRoom({ code, name, token, clientId = null, socketId, syncCode = null }) {
     this.cleanupExpired();
     const normCode = String(code || '').trim().toUpperCase();
     const room = this.rooms.get(normCode);
@@ -95,25 +102,86 @@ class RoomManager {
       return { ok: false, error: '未找到该房间码，请核对后重试' };
     }
 
-    // 优先处理断线重连
-    if (token) {
-      const existing = room.members.find((m) => !m.isAI && m.token === token);
-      if (existing) {
-        if (existing.socketId && existing.socketId !== socketId) {
-          this.socketToSession.delete(existing.socketId);
+    const cleanClientId = this.sanitizeClientId(clientId);
+    const cleanName = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 14);
+
+    // 0) 同一个 socket 重复点击/并发请求：直接幂等返回已有席位，彻底杜绝卡顿连点刷出多个分身
+    const curSession = this.socketToSession.get(socketId);
+    if (curSession) {
+      if (curSession.roomCode === room.code) {
+        const selfExisting = room.members.find((m) => !m.isAI && m.id === curSession.playerId);
+        if (selfExisting) {
+          selfExisting.connected = true;
+          if (cleanClientId && !selfExisting.clientId) selfExisting.clientId = cleanClientId;
+          if (syncCode !== undefined && syncCode !== null) selfExisting.syncCode = syncCode || null;
+          room.updatedAt = Date.now();
+          return {
+            ok: true,
+            room,
+            playerId: selfExisting.id,
+            token: selfExisting.token,
+            reconnected: true,
+            replacedSocketId: null,
+          };
         }
-        existing.connected = true;
-        existing.socketId = socketId;
-        if (syncCode !== undefined && syncCode !== null) {
-          existing.syncCode = syncCode || null;
-        }
-        if (name && room.status === 'waiting') {
-          existing.name = this.sanitizeName(name, existing.name);
-        }
-        room.updatedAt = Date.now();
-        this.socketToSession.set(socketId, { roomCode: room.code, playerId: existing.id });
-        return { ok: true, room, playerId: existing.id, token: existing.token, reconnected: true };
+      } else {
+        // 先退出之前所在的其他房间，避免残留在旧房间里
+        this.leaveBySocket(socketId, true);
       }
+    }
+
+    // 辅助函数：将新 socket 绑定到已有成员席位（重连 / 微信重进认领原房主或原席位）
+    const reclaimMember = (existing, allowNameUpdate = true) => {
+      const replacedSocketId = existing.socketId && existing.socketId !== socketId ? existing.socketId : null;
+      if (replacedSocketId) {
+        this.socketToSession.delete(replacedSocketId);
+      }
+      existing.connected = true;
+      existing.socketId = socketId;
+      if (cleanClientId) existing.clientId = cleanClientId;
+      if (syncCode !== undefined && syncCode !== null) {
+        existing.syncCode = syncCode || null;
+      }
+      if (allowNameUpdate && cleanName && room.status === 'waiting') {
+        existing.name = this.sanitizeName(cleanName, existing.name);
+      }
+      room.updatedAt = Date.now();
+      this.socketToSession.set(socketId, { roomCode: room.code, playerId: existing.id });
+      return {
+        ok: true,
+        room,
+        playerId: existing.id,
+        token: existing.token,
+        reconnected: true,
+        replacedSocketId,
+      };
+    };
+
+    // 1) 最高优先级：按会话 token 精准重连
+    if (token) {
+      const byToken = room.members.find((m) => !m.isAI && m.token === token);
+      if (byToken) return reclaimMember(byToken, true);
+    }
+
+    // 2) 次优先级：按持久化设备 clientId 重连（兼容微信 WebView 清掉 session 但保留 cookie/设备 ID，以及同设备多开标签页）
+    if (cleanClientId) {
+      const byClient = room.members.find((m) => !m.isAI && m.clientId && m.clientId === cleanClientId);
+      if (byClient) return reclaimMember(byClient, true);
+    }
+
+    // 3) 第三优先级：按云端登录码 syncCode 重连（跨微信内置浏览器 / 系统浏览器打开自己刚建的房）
+    if (syncCode) {
+      const bySync = room.members.find((m) => !m.isAI && m.syncCode && m.syncCode === syncCode);
+      if (bySync) return reclaimMember(bySync, true);
+    }
+
+    // 4) 等待阶段兜底：微信切走发链接再点回导致本地缓存全丢时，若房间内有同名且处于离线状态的原席位（含离线房主），直接认领回去！
+    if (room.status === 'waiting' && cleanName) {
+      const lower = cleanName.toLowerCase();
+      const offlineSameName =
+        room.members.find((m) => !m.isAI && !m.connected && m.id === room.hostId && m.name.toLowerCase() === lower) ||
+        room.members.find((m) => !m.isAI && !m.connected && m.name.toLowerCase() === lower);
+      if (offlineSameName) return reclaimMember(offlineSameName, false);
     }
 
     if (room.status !== 'waiting') {
@@ -126,10 +194,11 @@ class RoomManager {
 
     const playerId = 'p_' + crypto.randomBytes(6).toString('hex');
     const newToken = this.generateToken();
-    const displayName = this.sanitizeName(name, `商人${room.members.length + 1}`);
+    const displayName = this.sanitizeName(cleanName, `商人${room.members.length + 1}`);
     room.members.push({
       id: playerId,
       token: newToken,
+      clientId: cleanClientId,
       name: displayName,
       syncCode: syncCode || null,
       isAI: false,
@@ -139,7 +208,23 @@ class RoomManager {
     });
     room.updatedAt = Date.now();
     this.socketToSession.set(socketId, { roomCode: room.code, playerId });
-    return { ok: true, room, playerId, token: newToken, reconnected: false };
+    return { ok: true, room, playerId, token: newToken, reconnected: false, replacedSocketId: null };
+  }
+
+  claimHost(roomCode, requesterId) {
+    const room = this.rooms.get(roomCode);
+    if (!room) return { ok: false, error: '房间不存在' };
+    if (room.status !== 'waiting') return { ok: false, error: '游戏已开始，无需接管房主' };
+    const req = room.members.find((m) => !m.isAI && m.id === requesterId);
+    if (!req) return { ok: false, error: '你不在当前房间中' };
+    if (room.hostId === requesterId) return { ok: true, room };
+    const curHost = room.members.find((m) => m.id === room.hostId);
+    if (curHost && curHost.connected) {
+      return { ok: false, error: '当前房主仍在线，无法接管' };
+    }
+    room.hostId = requesterId;
+    room.updatedAt = Date.now();
+    return { ok: true, room };
   }
 
   addAI(roomCode, requesterId) {

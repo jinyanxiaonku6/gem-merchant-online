@@ -395,6 +395,7 @@ io.on('connection', (socket) => {
         gameType: payload.gameType,
         socketId: socket.id,
         syncCode: db.normalizeSyncCode(payload.syncCode),
+        clientId: payload.clientId,
       });
       socket.join(room.code);
       cb && cb({ ok: true, code: room.code, playerId, token, gameType: room.gameType });
@@ -406,14 +407,29 @@ io.on('connection', (socket) => {
 
   socket.on('room:join', (payload = {}, cb) => {
     try {
+      const prevSession = rooms.getSession(socket.id);
+      const prevRoomCode = prevSession ? prevSession.roomCode : null;
       const res = rooms.joinRoom({
         code: payload.code,
         name: payload.name,
         token: payload.token,
+        clientId: payload.clientId,
         socketId: socket.id,
         syncCode: payload.syncCode === undefined ? undefined : db.normalizeSyncCode(payload.syncCode),
       });
       if (!res.ok) return cb && cb(res);
+      if (prevRoomCode && prevRoomCode !== res.room.code) {
+        socket.leave(prevRoomCode);
+        const oldRoom = rooms.getRoom(prevRoomCode);
+        if (oldRoom) broadcastRoom(oldRoom);
+      }
+      if (res.replacedSocketId && res.replacedSocketId !== socket.id) {
+        const oldSock = io.sockets.sockets.get(res.replacedSocketId);
+        if (oldSock) {
+          oldSock.leave(res.room.code);
+          oldSock.emit('room:kicked', { reason: '你已在新窗口/链接中回到该房间' });
+        }
+      }
       socket.join(res.room.code);
       cb && cb({
         ok: true,
@@ -427,6 +443,15 @@ io.on('connection', (socket) => {
     } catch (err) {
       cb && cb({ ok: false, error: err.message || '加入房间失败' });
     }
+  });
+
+  socket.on('room:claimHost', (_payload, cb) => {
+    const s = rooms.getSession(socket.id);
+    if (!s) return cb && cb({ ok: false, error: '未加入房间' });
+    const res = rooms.claimHost(s.roomCode, s.playerId);
+    if (!res.ok) return cb && cb(res);
+    broadcastRoom(res.room);
+    cb && cb({ ok: true });
   });
 
   socket.on('room:addAI', (_payload, cb) => {

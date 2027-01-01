@@ -3724,3 +3724,11 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
 @media (prefers-reduced-motion: reduce) {
   .ab-vfx-layer { display: none !important; }
 }
+
+.offline-host-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}

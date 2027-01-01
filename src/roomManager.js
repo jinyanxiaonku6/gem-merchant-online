@@ -17,6 +17,7 @@ const GAME_SPECS = {
   'modern-art':   { min: 2, max: 5 },
   'abraca':       { min: 2, max: 5 },
   'survive':      { min: 2, max: 4 },
+  'cubosaurs':    { min: 2, max: 5 },
 };
 const VALID_GAMES = Object.keys(GAME_SPECS);
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000; // 6 小时无活动清理

@@ -462,4 +462,71 @@ export const RULES_DATA = {
       </div>
     `,
   },
+
+  cubosaurs: {
+    name: '方块恐龙',
+    subtitle: 'Cubosaurs · 2–5 人 · 传牌接龙与 DNA 进化',
+    brief: `
+      <div class="rule-block">
+        <h4>一句话玩法</h4>
+        <p>3–5 人打 <strong>2 轮</strong>（2 人打 <strong>3 轮</strong>）。每回合面对传来的恐龙手牌，二选一：<strong>全部收入自己的恐龙园</strong>，或者<strong>从自己园里贴 1 张不同种类的恐龙卡把整手牌传给下家</strong>！牌堆抽空结算，累计总分最高者胜。</p>
+      </div>
+      <div class="rule-block">
+        <h4>核心得分规律</h4>
+        <ul>
+          <li><strong>每种恐龙性格不同</strong>：霸王龙 <code>1张+4 / 4+张-5</code>（独居称王）；剑龙 <code>1张+2 / 4+张+8</code>；雷龙 <code>2–3张+2/+5，4+张-5</code>；五角龙 <code>3–4+张+3/+7</code>；翼龙永远合计 <code>-1分</code> 但自带丰富 DNA。</li>
+          <li><strong>灰/黑迅猛龙</strong>：两两异色配对得双方正分，落单则扣对应分。</li>
+          <li><strong>恐龙蛋</strong>：对应恐龙全场最多（含并列）得 <code>+2～+4</code>，否则 <code>-3</code>。</li>
+          <li><strong>DNA 进化</strong>：收到带 DNA 图标的卡即得 1 枚 DNA，每回合可买 1 张进化能力；终局未花完的 DNA 每 <strong>2 枚 +1 分</strong>。</li>
+        </ul>
+      </div>
+    `,
+    detailed: `
+      <div class="rule-block">
+        <h4>一、55 张牌库与轮次设置</h4>
+        <ul>
+          <li><strong>牌库组成</strong>：7 种恐龙各 7 张（霸王龙、剑龙、雷龙、翼龙、五角龙、灰迅猛龙、黑迅猛龙，共 49 张）+ 6 张唯一恐龙蛋 = <strong>55 张</strong>。</li>
+          <li><strong>每轮发牌</strong>：从 55 张中随机抽取 <strong>10 × 玩家人数</strong> 张作为本轮牌库（其余移出本轮）。每人先明置发 <strong>4 张</strong>作为起始恐龙园（其中含 DNA 图标的卡立刻发放 DNA 指示物）。</li>
+          <li><strong>轮次与方向</strong>：3–5 人局打 <strong>2 轮</strong>，2 人局打 <strong>3 轮</strong>。第 1/3 轮顺时针传牌，<strong>第 2 轮逆时针传牌</strong>，并由上一轮得分最低者先手。</li>
+        </ul>
+      </div>
+      <div class="rule-block">
+        <h4>二、回合流程（收牌 OR 贴牌传走）</h4>
+        <ol>
+          <li><strong>取得待决手牌</strong>：若上家拒绝并传给你一手牌，则直接处理这手牌；否则从牌堆顶翻 1 张（若此时牌堆已空，<strong>本轮立即结束并计分</strong>）。</li>
+          <li><strong>可选购买 1 张 DNA 进化板块</strong>：每回合最多购买 1 张桌面上公开的进化能力（消耗对应数量 DNA，立即生效或留至轮末计分）。</li>
+          <li><strong>二选一决策（作用于整手牌）</strong>：
+            <ul>
+              <li><strong>A. 全部收入</strong>：将待决手牌全部加入自己恐龙园，每张带 DNA 图标的卡获 1 枚 DNA（公共池空时从对手处拿取）。</li>
+              <li><strong>B. 拒绝并传给下家</strong>：须从自己恐龙园里选 <strong>1 张当前待决手牌中尚未出现的种类</strong>贴入手牌，再把整手牌传给下家（所有恐龙蛋合算同一类；灰/黑迅猛龙算 2 种不同类型）。若无合法卡可贴，则必须选择全部收入。</li>
+            </ul>
+          </li>
+        </ol>
+      </div>
+      <div class="rule-block">
+        <h4>三、完整物种计分表</h4>
+        <table class="rules-table">
+          <thead><tr><th>恐龙物种</th><th>1 张</th><th>2 张</th><th>3 张</th><th>4+ 张</th></tr></thead>
+          <tbody>
+            <tr><td>霸王龙（橙）</td><td>+4</td><td>+1</td><td>-2</td><td>-5</td></tr>
+            <tr><td>剑龙（蓝）</td><td>+2</td><td>-1</td><td>-2</td><td>+8</td></tr>
+            <tr><td>雷龙（紫）</td><td>-3</td><td>+2</td><td>+5</td><td>-5</td></tr>
+            <tr><td>翼龙（粉）</td><td>-1</td><td>-1</td><td>-1</td><td>-1</td></tr>
+            <tr><td>五角龙（绿）</td><td>-3</td><td>-1</td><td>+3</td><td>+7</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li><strong>灰 / 黑迅猛龙</strong>：每张卡面印有分值（1 / 2 / 3）。轮末自动按最有利方式将灰、黑迅猛龙两两配对，配对成功的卡各得其正分，落单的卡各扣其对应分。</li>
+          <li><strong>6 张恐龙蛋</strong>：霸王龙蛋(+3/-3)、剑龙蛋(+4/-3)、雷龙蛋(+2/-3)、翼龙蛋(+3/-3)、五角龙蛋(+3/-3)、迅猛龙蛋(+4/-3，合并统计灰+黑总数)。你持有该物种数量为全场最多（含并列）即得正分，否则扣 3 分。</li>
+        </ul>
+      </div>
+      <div class="rule-block">
+        <h4>四、DNA 进化与终局平手</h4>
+        <ul>
+          <li>每轮桌面公开 <code>人数 + 1</code> 张 DNA 进化板块（未售出的留至下轮，其余洗匀补齐）；玩家未花费的 DNA 指示物跨轮保留。</li>
+          <li>全部轮次结束后，<strong>总分 = 各轮恐龙得分之和 + ⌊剩余 DNA ÷ 2⌋</strong>。总分最高者夺冠；若平分，则最后一轮得分更高者胜。</li>
+        </ul>
+      </div>
+    `,
+  },
 };

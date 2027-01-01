@@ -52,6 +52,7 @@ function formatScoreText(gt, r) {
   if (gt === 'modern-art') return `$${r.cash}k`;
   if (gt === 'abraca') return `${r.score} 分`;
   if (gt === 'survive') return `${r.score} 分(${r.rescuedCount}人)`;
+  if (gt === 'cubosaurs') return `${r.score} 分`;
   return `${r.score} 分`;
 }
 

@@ -79,6 +79,7 @@ export function formatScoreText(gt, r) {
   if (gt === 'modern-art') return `$${r.cash}k`;
   if (gt === 'abraca') return `${r.score} 分`;
   if (gt === 'survive') return `${r.score} 分(${r.rescuedCount}人)`;
+  if (gt === 'cubosaurs') return `${r.score} 分`;
   return `${r.score} 分`;
 }
 
@@ -278,7 +279,7 @@ export function renderHistoryModalHtml(
             <button type="button" class="chip-btn small danger" data-sync-logout>切换 / 退出</button>
           </div>
         </div>
-        <p class="sync-panel-desc">每局完赛后自动上传 Turso 云端保存；在手机或另一台电脑输入此登录码（或直接打开同步链接）即可同步全部 9 款游戏战绩。${syncNote ? ` <b>${esc(syncNote)}</b>` : ''}</p>
+        <p class="sync-panel-desc">每局完赛后自动上传 Turso 云端保存；在手机或另一台电脑输入此登录码（或直接打开同步链接）即可同步全部 10 款游戏战绩。${syncNote ? ` <b>${esc(syncNote)}</b>` : ''}</p>
       </div>
     `;
   } else if (cloudEnabled) {

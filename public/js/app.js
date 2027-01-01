@@ -9,6 +9,7 @@ import { renderTake6Screen } from './take6UI.js';
 import { renderModernArtScreen, renderModernArtSeasonSummaryHtml } from './modernArtUI.js';
 import { renderAbracaScreen, renderAbracaRoundSummaryHtml } from './abracaUI.js';
 import { renderSurviveScreen } from './surviveUI.js';
+import { renderCubosaursScreen, renderCubosaursRoundSummaryHtml, renderDnaTileModalHtml } from './cubosaursUI.js';
 import { renderLogDrawer, setLogDrawerContext, setLogDrawerFilter } from './logUI.js';
 import {
   recordMatchIfFinished,
@@ -40,6 +41,7 @@ const GAME_NAMES = {
   'modern-art': '现代艺术',
   'abraca': '出包魔法师',
   'survive': '逃离绝命岛',
+  'cubosaurs': '方块恐龙',
 };
 
 const state = {
@@ -72,6 +74,9 @@ const state = {
   // 逃离绝命岛
   svSelection: null, // { kind: 'explorer'|'boat'|'creature', id }
   svSetupValue: 6,
+  // 方块恐龙
+  cbPassCardId: null,
+  cbDnaDraft: null, // { tileId, myCardId, targetPlayerId, targetCardId }
   // 规则弹窗 & 对局记录筛选 & 云端登录码同步
   ruleGame: 'gem-merchant',
   ruleMode: 'brief', // 'brief' | 'detailed'
@@ -231,6 +236,7 @@ function showScreen(name) {
     'modern-art': 'modernart-screen',
     abraca: 'abraca-screen',
     survive: 'survive-screen',
+    cubosaurs: 'cubosaurs-screen',
   };
   for (const [key, id] of Object.entries(map)) {
     $(id).classList.toggle('hidden', key !== name);
@@ -660,6 +666,22 @@ function renderResultReviewPanel() {
     return;
   }
 
+  if (gt === 'cubosaurs' && Array.isArray(game.roundHistory) && game.roundHistory.length > 0) {
+    const list = game.roundHistory;
+    const idx = state.resultReviewIdx >= 0 && state.resultReviewIdx < list.length ? state.resultReviewIdx : list.length - 1;
+    const tabs = list.length > 1
+      ? `<div class="ab-replay-tabs">${list.map((s, i) => `<button type="button" class="chip-btn small ${i === idx ? 'active' : ''}" data-res-review-idx="${i}">${i === list.length - 1 ? `第 ${s.round} 轮（终局）` : `第 ${s.round} 轮`}</button>`).join('')}</div>`
+      : '';
+    reviewEl.innerHTML = `
+      <div class="res-review-box">
+        <div class="res-review-head"><span>各轮恐龙园得分复盘</span><small>可切换查看每一轮的物种计分与蛋多数判定</small></div>
+        ${tabs}
+        ${renderCubosaursRoundSummaryHtml(list[idx], { showCountdown: false })}
+      </div>
+    `;
+    return;
+  }
+
   reviewEl.innerHTML = '<div class="res-review-hint">可点「查看终局牌面」查看最终棋盘与公开信息，或点「本局战报」按玩家回看全场记录。</div>';
 }
 
@@ -681,6 +703,7 @@ function openResultModal({ forceOpen = false } = {}) {
     else if (gt === 'modern-art') { sub = '4 季画作变现后现金总额'; scoreText = `$${r.cash}k`; }
     else if (gt === 'abraca') { sub = `终局剩余生命 ${r.hp}/6`; scoreText = `${r.score} 分`; }
     else if (gt === 'survive') { sub = `获救 ${r.rescuedCount} 人 · 遇难 ${r.deadCount} 人${r.rescuedValues && r.rescuedValues.length ? `（分值：${r.rescuedValues.join('+')}）` : ''}`; scoreText = `${r.score} 分`; }
+    else if (gt === 'cubosaurs') { sub = `各轮 ${(r.roundScores || []).map((x) => (x >= 0 ? `+${x}` : `${x}`)).join(' / ')} · 余DNA ${r.dna} (+${r.dnaBonus}分)`; scoreText = `${r.score} 分`; }
     else { sub = `发展卡 ${r.cardPoints} 分(${r.cardsCount}张) · 贵族 ${r.noblePoints} 分(${r.noblesCount}位)`; scoreText = `${r.score} 分`; }
     return `<div class="rank-row ${r.rank === 1 ? 'winner' : ''}"><div class="rank-num">#${r.rank}</div><div><div class="rank-name">${esc(r.name)} ${r.id === state.youId ? '<span class="badge">我</span>' : ''} ${r.isAI ? '<span class="badge ai">AI</span>' : ''}</div><div class="rank-sub">${sub}</div></div><div class="rank-score">${scoreText}</div></div>`;
   }).join('');
@@ -814,6 +837,12 @@ function renderActiveGame() {
     selection: state.svSelection,
     setupValue: state.svSetupValue,
     onSetupValueChange: (v) => { state.svSetupValue = v; },
+  });
+  else if (gt === 'cubosaurs') renderCubosaursScreen({
+    room: state.room,
+    game: state.game,
+    youId: state.youId,
+    selectedPassCardId: state.cbPassCardId,
   });
   else renderGemGame();
 }
@@ -1059,6 +1088,31 @@ function openAbracaReplayModal(idx = -1) {
     ${bodyHtml}
     <div class="modal-actions center" style="margin-top:10px;"><button type="button" class="btn btn-gold" data-close="card-modal">返回对局</button></div>
   `;
+  openModal('card-modal');
+}
+
+function openCubosaursReplayModal(idx = -1) {
+  const game = state.game;
+  if (!game || !game.roundHistory || game.roundHistory.length === 0) return;
+  const targetIdx = idx >= 0 && idx < game.roundHistory.length ? idx : game.roundHistory.length - 1;
+  const tabsHtml = game.roundHistory.length > 1
+    ? `<div class="ab-replay-tabs">${game.roundHistory.map((s, i) => `<button type="button" class="chip-btn small ${i === targetIdx ? 'active' : ''}" data-cb-replay-idx="${i}">第 ${s.round} 轮</button>`).join('')}</div>`
+    : '';
+  const bodyHtml = renderCubosaursRoundSummaryHtml(game.roundHistory[targetIdx], { showCountdown: false });
+  $('card-modal-body').innerHTML = `
+    ${tabsHtml}
+    ${bodyHtml}
+    <div class="modal-actions center" style="margin-top:10px;"><button type="button" class="btn btn-gold" data-close="card-modal">返回对局</button></div>
+  `;
+  openModal('card-modal');
+}
+
+function openCubosaursDnaModal(tileId) {
+  if (!state.game || state.room.gameType !== 'cubosaurs') return;
+  const tile = (state.game.dnaMarket || []).find((t) => t.id === tileId);
+  if (!tile) return;
+  state.cbDnaDraft = { tileId, myCardId: null, targetPlayerId: null, targetCardId: null };
+  $('card-modal-body').innerHTML = renderDnaTileModalHtml(tile, state.game, state.youId, state.cbDnaDraft);
   openModal('card-modal');
 }
 
@@ -1518,6 +1572,76 @@ function bindEvents() {
     if (rBtn) openAbracaReplayModal(Number(rBtn.dataset.abReplayIdx));
     const maBtn = e.target.closest('[data-ma-replay-idx]');
     if (maBtn) openModernArtReplayModal(Number(maBtn.dataset.maReplayIdx));
+    const cbBtn = e.target.closest('[data-cb-replay-idx]');
+    if (cbBtn) openCubosaursReplayModal(Number(cbBtn.dataset.cbReplayIdx));
+
+    // 方块恐龙：DNA 进化交互目标挑选
+    if (state.cbDnaDraft && state.game && state.room && state.room.gameType === 'cubosaurs') {
+      const tile = (state.game.dnaMarket || []).find((t) => t.id === state.cbDnaDraft.tileId);
+      if (tile) {
+        const myPick = e.target.closest('[data-cb-dna-my]');
+        if (myPick) {
+          state.cbDnaDraft.myCardId = myPick.dataset.cbDnaMy;
+          sound.chip();
+          $('card-modal-body').innerHTML = renderDnaTileModalHtml(tile, state.game, state.youId, state.cbDnaDraft);
+          return;
+        }
+        const oppPick = e.target.closest('[data-cb-dna-opp]');
+        if (oppPick) {
+          state.cbDnaDraft.targetPlayerId = oppPick.dataset.cbDnaOpp;
+          state.cbDnaDraft.targetCardId = oppPick.dataset.cbDnaOppCard || null;
+          sound.chip();
+          $('card-modal-body').innerHTML = renderDnaTileModalHtml(tile, state.game, state.youId, state.cbDnaDraft);
+          return;
+        }
+        if (e.target.closest('#cb-btn-confirm-dna')) {
+          const payload = { type: 'buy_tile', ...state.cbDnaDraft };
+          state.cbDnaDraft = null;
+          state.cbPassCardId = null;
+          closeModal('card-modal');
+          sound.noble();
+          return sendAction(payload);
+        }
+      }
+    }
+  });
+
+  // 方块恐龙 (Cubosaurs)
+  $('cubosaurs-screen').addEventListener('click', (e) => {
+    if (!state.room || state.room.gameType !== 'cubosaurs' || !state.game) return;
+    if (e.target.closest('#cb-btn-next-round')) return sendAction({ type: 'next_round' });
+    if (e.target.closest('#cb-btn-replay-round')) return openCubosaursReplayModal(-1);
+
+    const pickBtn = e.target.closest('[data-cb-pick-pass]');
+    if (pickBtn) {
+      const cid = pickBtn.dataset.cbPickPass;
+      state.cbPassCardId = state.cbPassCardId === cid ? null : cid;
+      sound.chip();
+      return renderActiveGame();
+    }
+    if (e.target.closest('#cb-btn-keep')) {
+      state.cbPassCardId = null;
+      sound.buy();
+      return sendAction({ type: 'keep' });
+    }
+    if (e.target.closest('#cb-btn-pass')) {
+      if (!state.cbPassCardId) return showToast('请先从底部恐龙园点击 1 张可贴出的卡', 'info');
+      const cid = state.cbPassCardId;
+      state.cbPassCardId = null;
+      sound.reserve();
+      return sendAction({ type: 'pass', cardId: cid });
+    }
+    const buyBtn = e.target.closest('[data-cb-buy-tile]');
+    if (buyBtn && !buyBtn.disabled) {
+      const tileId = buyBtn.dataset.cbBuyTile;
+      const needsTarget = ['t6_destroy_self', 't7_destroy_opp', 't8_steal', 't9_give', 't10_swap'].includes(tileId);
+      if (needsTarget) {
+        return openCubosaursDnaModal(tileId);
+      }
+      state.cbPassCardId = null;
+      sound.noble();
+      return sendAction({ type: 'buy_tile', tileId });
+    }
   });
 
   // 逃离绝命岛

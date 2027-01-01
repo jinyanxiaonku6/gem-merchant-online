@@ -3816,3 +3816,377 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
   color: #fde68a;
   white-space: nowrap;
 }
+
+/* ==================== 方块恐龙 (Cubosaurs) 史前热带主题 ==================== */
+.cb-theme {
+  background: radial-gradient(circle at 50% 0%, #103b3f 0%, #092128 52%, #051116 100%);
+}
+.cb-players-row {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+  padding: 6px 12px 4px;
+}
+.cb-player-card {
+  background: rgba(7, 24, 30, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 11px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.cb-player-card.is-self {
+  border-color: rgba(229, 190, 103, 0.72);
+  background: linear-gradient(145deg, rgba(229, 190, 103, 0.14), rgba(7, 24, 30, 0.92));
+}
+.cb-player-card.active-turn {
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.28);
+}
+.cb-p-scores { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.cb-dna-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  color: #bae6fd;
+  background: rgba(14, 165, 233, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.cb-dna-chip small { font-size: 10.5px; color: var(--text-muted); }
+.cb-live-pill {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
+.cb-live-pill.pos { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.4); }
+.cb-live-pill.neg { background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.4); }
+.cb-p-pills { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.cb-mini-pill {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--cc) 22%, rgba(0, 0, 0, 0.4));
+  border: 1px solid color-mix(in srgb, var(--cc) 65%, transparent);
+  color: #f8fafc;
+}
+.cb-mini-pill b { color: #fde68a; margin-left: 2px; }
+.cb-end-tile-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fef08a;
+  background: rgba(234, 179, 8, 0.2);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+.cb-layout {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 4px 12px 6px;
+  display: flex;
+}
+.cb-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cb-stage-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr);
+  gap: 10px;
+}
+.cb-hand-panel, .cb-dna-panel {
+  background: rgba(6, 20, 26, 0.84);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  min-width: 0;
+}
+.cb-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cb-panel-title { font-size: 13.5px; font-weight: 800; color: #fde68a; }
+.cb-dir-pill, .cb-dna-hint { font-size: 11.5px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 4px; }
+.cb-dir-pill b, .cb-dna-hint b { color: #f8fafc; }
+
+.cb-hand-cards {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+/* 恐龙卡牌本体 */
+.cb-card {
+  position: relative;
+  width: 122px;
+  padding: 8px 8px 7px;
+  border-radius: 13px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--cc) 28%, #0c232d) 0%, #07151c 78%);
+  border: 1.5px solid color-mix(in srgb, var(--cc) 62%, rgba(255, 255, 255, 0.2));
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-family: inherit;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.cb-card.compact {
+  width: 108px;
+  padding: 6px 6px 5px;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.cb-card.selectable {
+  cursor: pointer;
+  border-color: rgba(52, 211, 153, 0.72);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.22);
+}
+.cb-card.selectable:hover { transform: translateY(-4px); border-color: #fde047; }
+.cb-card.selected {
+  transform: translateY(-6px);
+  border-color: #fde047;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.52);
+}
+.cb-card.locked { opacity: 0.52; }
+.cb-card-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.cb-card-name { font-size: 12px; font-weight: 800; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-card.compact .cb-card-name { font-size: 11px; }
+.cb-card-dna {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 165, 233, 0.25);
+  border: 1px solid rgba(56, 189, 248, 0.6);
+  border-radius: 6px;
+  padding: 1px 3px;
+  flex: 0 0 auto;
+}
+.cb-card-art { display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.45)); }
+.cb-score-strip { width: 100%; display: grid; gap: 3px; }
+.cb-score-strip.std { grid-template-columns: repeat(4, 1fr); }
+.cb-score-strip.raptor, .cb-score-strip.egg { grid-template-columns: repeat(2, 1fr); }
+.cb-sc-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 1px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  line-height: 1.15;
+}
+.cb-sc-cell small { font-size: 8.5px; color: #94a3b8; font-weight: 600; }
+.cb-sc-cell.pos { color: #6ee7b7; }
+.cb-sc-cell.neg { color: #fda4af; }
+.cb-sc-cell.cur {
+  background: rgba(250, 204, 21, 0.26);
+  border-color: #fde047;
+  color: #fef08a;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.4);
+}
+.cb-card-badge {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  font-size: 10px;
+  font-weight: 900;
+  color: #1f1606;
+  background: linear-gradient(135deg, #fde68a, #f59e0b);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.cb-card-lock {
+  position: absolute;
+  bottom: 28px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.88);
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.cb-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.cb-action-bar.active { border-color: rgba(229, 190, 103, 0.48); background: rgba(229, 190, 103, 0.08); }
+.cb-pass-tip, .cb-must-keep { font-size: 12px; color: #cbd5e1; }
+.cb-pass-tip b { color: #fde68a; }
+.cb-must-keep { color: #fda4af; }
+.cb-feed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+}
+.cb-feed-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* DNA 进化市场卡片 */
+.cb-dna-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 7px;
+  align-content: start;
+  padding-right: 4px;
+}
+.cb-dna-tile {
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #e2e8f0;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+.cb-dna-tile.end { border-left: 3px solid #eab308; }
+.cb-dna-tile.instant { border-left: 3px solid #38bdf8; }
+.cb-dna-tile.can-buy {
+  cursor: pointer;
+  border-color: rgba(52, 211, 153, 0.65);
+  background: rgba(16, 185, 129, 0.13);
+}
+.cb-dna-tile.can-buy:hover { transform: translateY(-2px); border-color: #fde047; }
+.cb-dna-tile:disabled { opacity: 0.56; cursor: not-allowed; }
+.cb-dt-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; }
+.cb-dt-cost { display: inline-flex; align-items: center; gap: 3px; font-weight: 900; color: #7dd3fc; }
+.cb-dt-kind { font-size: 10px; color: #fde68a; font-weight: 700; }
+.cb-dt-name { font-size: 12.5px; font-weight: 800; color: #f8fafc; }
+.cb-dt-short { font-size: 11px; color: var(--text-muted); line-height: 1.3; }
+
+/* 底部我的恐龙园 */
+.cb-my-dashboard {
+  flex: 0 0 auto;
+  margin: 0 12px 10px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(6, 20, 26, 0.92);
+  border: 1px solid rgba(229, 190, 103, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.cb-my-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cb-my-title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cb-bk-strip { display: flex; flex-wrap: wrap; gap: 5px; }
+.cb-bk-pill, .cb-sum-pill {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+}
+.cb-bk-pill.pos b, .cb-sum-pill.pos b { color: #6ee7b7; }
+.cb-bk-pill.neg b, .cb-sum-pill.neg b { color: #fda4af; }
+.cb-my-cards-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 6px 2px 4px;
+}
+
+/* 轮末结算卡 & DNA 选目标弹窗 */
+.cb-round-card {
+  background: rgba(6, 20, 26, 0.92);
+  border: 1px solid rgba(229, 190, 103, 0.45);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cb-sum-list { display: flex; flex-direction: column; gap: 7px; }
+.cb-sum-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.cb-sum-left { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cb-sum-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.cb-sum-items { display: flex; flex-wrap: wrap; gap: 5px; }
+.cb-sum-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; }
+.cb-sum-gain { font-family: var(--font-serif); font-size: 18px; font-weight: 900; }
+.cb-sum-gain.pos { color: #6ee7b7; }
+.cb-sum-gain.neg { color: #fda4af; }
+
+.cb-modal-sec { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+.cb-modal-sec-title { font-size: 12.5px; font-weight: 800; color: #fde68a; }
+.cb-modal-opp-group { margin-top: 6px; }
+.cb-modal-opp-name { font-size: 12px; color: #bae6fd; margin-bottom: 4px; font-weight: 700; }
+.cb-modal-card-grid { display: flex; flex-wrap: wrap; gap: 7px; }
+.cb-modal-opp-btns { display: flex; flex-wrap: wrap; gap: 7px; }
+
+/* 方块恐龙：手机端自然流式防塌缩 */
+@media (max-width: 1023px) {
+  .cb-players-row {
+    display: flex;
+    overflow-x: auto;
+    padding: 6px 10px;
+  }
+  .cb-player-card { flex: 0 0 218px; }
+  .cb-layout { flex: none; height: auto; min-height: auto; padding: 4px 10px 8px; }
+  .cb-stage { flex: none; height: auto; min-height: auto; }
+  .cb-stage-grid { grid-template-columns: 1fr; flex: none; height: auto; }
+  .cb-hand-panel, .cb-dna-panel { flex: none; height: auto; min-height: auto; }
+  .cb-hand-cards { flex: none; height: auto; overflow: visible; }
+  .cb-dna-list { flex: none; max-height: 220px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cb-my-dashboard { margin: 0 10px 10px; padding: 8px 10px; }
+  .cb-feed-txt { white-space: normal; }
+}

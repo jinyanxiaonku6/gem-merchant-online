@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>方寸桌游局 · 在线联机桌游厅</title>
-  <meta name="description" content="方寸桌游局：内置《宝石商人》《房地产大亨》《情书》《骷髅牌》《花砖物语》《谁是牛头王》《现代艺术》《出包魔法师》《逃离绝命岛》9 款在线联机桌游。" />
+  <meta name="description" content="方寸桌游局：内置《宝石商人》《房地产大亨》《情书》《骷髅牌》《花砖物语》《谁是牛头王》《现代艺术》《出包魔法师》《逃离绝命岛》《方块恐龙》10 款在线联机桌游。" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -68,6 +68,10 @@
                 <strong>逃离绝命岛 <em class="gp-cap">2–4人</em></strong>
                 <small>沉岛抢船 · 暗分求生</small>
               </button>
+              <button type="button" class="game-pick-btn" data-game-type="cubosaurs">
+                <strong>方块恐龙 <em class="gp-cap">2–5人</em></strong>
+                <small>传牌接龙 · DNA 进化</small>
+              </button>
             </div>
             <button type="button" id="btn-create-room" class="btn btn-gold btn-block">创建房间</button>
           </div>
@@ -86,7 +90,7 @@
 
         <div class="lobby-footer">
           <div class="lobby-footer-links">
-            <button type="button" id="btn-lobby-rules" class="btn-link">查看 9 款游戏速查规则</button>
+            <button type="button" id="btn-lobby-rules" class="btn-link">查看 10 款游戏速查规则</button>
             <span class="muted">·</span>
             <button type="button" data-open-history class="btn-link">我的对局记录</button>
           </div>
@@ -122,6 +126,7 @@
         <button type="button" class="chip-btn small" data-wait-game="modern-art">现代艺术</button>
         <button type="button" class="chip-btn small" data-wait-game="abraca">出包魔法师</button>
         <button type="button" class="chip-btn small" data-wait-game="survive">逃离绝命岛</button>
+        <button type="button" class="chip-btn small" data-wait-game="cubosaurs">方块恐龙</button>
       </div>
 
       <div class="seats-grid" id="waiting-seats"></div>
@@ -378,6 +383,29 @@
     </main>
   </section>
 
+  <!-- 12. 方块恐龙（史前立方恐龙园） -->
+  <section id="cubosaurs-screen" class="screen game-viewport cb-theme hidden">
+    <header class="topbar compact">
+      <div class="topbar-left">
+        <span class="mini-brand">方块恐龙</span>
+        <span class="pill">房号 <strong id="cb-room-code">----</strong></span>
+        <span class="pill" id="cb-round-pill">第 1/2 轮</span>
+      </div>
+      <div class="topbar-center"><div id="cb-turn-indicator" class="turn-indicator">准备中…</div></div>
+      <div class="topbar-right">
+        <button type="button" data-open-log class="icon-btn">战报</button>
+        <button type="button" data-open-rules="cubosaurs" class="icon-btn">规则</button>
+        <button type="button" data-toggle-sound class="icon-btn sound-toggle-btn">音效开</button>
+        <button type="button" data-leave-ingame class="icon-btn danger">退出</button>
+      </div>
+    </header>
+    <div id="cb-players-row" class="cb-players-row"></div>
+    <main class="cb-layout">
+      <div id="cb-stage" class="cb-stage"></div>
+    </main>
+    <footer id="cb-my-dashboard" class="cb-my-dashboard"></footer>
+  </section>
+
   <!-- 共用战报侧栏（支持全 9 款游戏按人筛选） -->
   <aside id="log-drawer" class="log-drawer hidden">
     <div class="log-drawer-head">
@@ -399,7 +427,7 @@
       <div class="rules-modal-head">
         <div>
           <h2>我的对局记录</h2>
-          <p class="rules-sub">自动记录你在全部 9 款游戏中的历史完赛战绩与胜率，支持登录码云端跨设备同步</p>
+          <p class="rules-sub">自动记录你在全部 10 款游戏中的历史完赛战绩与胜率，支持登录码云端跨设备同步</p>
         </div>
       </div>
       <div id="history-body"></div>
@@ -480,6 +508,7 @@
         <button type="button" class="chip-btn small" data-rule-tab="modern-art">现代艺术</button>
         <button type="button" class="chip-btn small" data-rule-tab="abraca">出包魔法师</button>
         <button type="button" class="chip-btn small" data-rule-tab="survive">逃离绝命岛</button>
+        <button type="button" class="chip-btn small" data-rule-tab="cubosaurs">方块恐龙</button>
       </div>
       <div class="rules-content" id="rules-body"></div>
     </div>

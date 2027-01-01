@@ -25,6 +25,8 @@ const abracaEngine = require('./src/abracaEngine');
 const { chooseAbracaAIAction: chooseAbracaAI } = require('./src/abracaAI');
 const surviveEngine = require('./src/surviveEngine');
 const { chooseSurviveAIAction: chooseSurviveAI } = require('./src/surviveAI');
+const cubosaursEngine = require('./src/cubosaursEngine');
+const { chooseCubosaursAIAction: chooseCubosaursAI } = require('./src/cubosaursAI');
 
 const GAMES = {
   'gem-merchant': { name: '宝石商人', engine: gemEngine, ai: chooseGemAI },
@@ -36,6 +38,7 @@ const GAMES = {
   'modern-art':   { name: '现代艺术', engine: modernArtEngine, ai: chooseModernArtAI },
   'abraca':       { name: '出包魔法师', engine: abracaEngine, ai: chooseAbracaAI },
   'survive':      { name: '逃离绝命岛', engine: surviveEngine, ai: chooseSurviveAI },
+  'cubosaurs':    { name: '方块恐龙', engine: cubosaursEngine, ai: chooseCubosaursAI },
 };
 
 const GAME_NAMES = Object.fromEntries(Object.entries(GAMES).map(([k, v]) => [k, v.name]));
@@ -162,6 +165,7 @@ const AUTO_NEXT_DELAYS = {
   'skull': 9000,
   'modern-art': 11000,
   'abraca': 12000,
+  'cubosaurs': 12000,
 };
 
 function syncAutoNextTimestamp(room) {
@@ -171,7 +175,7 @@ function syncAutoNextTimestamp(room) {
   const isWaitingNext =
     (gt === 'for-sale' && ph === 'reveal') ||
     (gt === 'modern-art' && ph === 'season_end') ||
-    ((gt === 'love-letter' || gt === 'skull' || gt === 'abraca') && ph === 'round_end');
+    ((gt === 'love-letter' || gt === 'skull' || gt === 'abraca' || gt === 'cubosaurs') && ph === 'round_end');
   if (isWaitingNext) {
     if (!room.game.autoNextAt) {
       room.game.autoNextAt = Date.now() + (AUTO_NEXT_DELAYS[gt] || 10000);
@@ -257,6 +261,19 @@ function scheduleNext(room) {
       room.revealTimer = null;
       if (!room.game || room.game.phase !== 'round_end') return;
       abracaEngine.applyAction(room.game, 'system', { type: 'next_round' });
+      syncAutoNextTimestamp(room);
+      room.updatedAt = Date.now();
+      broadcastRoom(room);
+      scheduleNext(room);
+    }, remainMs);
+    return;
+  }
+
+  if (gt === 'cubosaurs' && room.game.phase === 'round_end') {
+    room.revealTimer = setTimeout(() => {
+      room.revealTimer = null;
+      if (!room.game || room.game.phase !== 'round_end') return;
+      cubosaursEngine.continueNextRound(room.game);
       syncAutoNextTimestamp(room);
       room.updatedAt = Date.now();
       broadcastRoom(room);

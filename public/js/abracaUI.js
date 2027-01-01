@@ -498,7 +498,7 @@ export function renderAbracaScreen({ room, game, youId, logFilter = 'all' }) {
     ).slice(-28).reverse();
 
     const replayBtnHtml = game.roundHistory && game.roundHistory.length > 0
-      ? `<button type="button" class="btn btn-outline small" id="ab-btn-replay-round">回看上局结算 (${game.roundHistory.length})</button>`
+      ? `<button type="button" class="btn btn-outline small" id="ab-btn-replay-round">回看各局结算 (${game.roundHistory.length})</button>`
       : '';
 
     const inlineLogHtml = `
@@ -537,6 +537,10 @@ export function renderAbracaScreen({ room, game, youId, logFilter = 'all' }) {
     `
     : '';
 
+  const myStonesLabel = game.phase === 'casting'
+    ? `我面前的法术石（${me.handCount} 块，对他人可见，自己盲猜）：`
+    : `终局亮牌 · 我最后剩下的法术石（${me.hand.length} 块）：`;
+
   $('ab-my-dashboard').innerHTML = `
     <div class="ab-my-meta">
       <div class="my-head">
@@ -547,7 +551,7 @@ export function renderAbracaScreen({ room, game, youId, logFilter = 'all' }) {
       <div class="ab-hp">${myHp} <small>(${me.hp}/6)</small></div>
     </div>
     <div class="ab-my-stones-wrap">
-      <span class="muted">我面前的法术石（${me.handCount} 块，对他人可见，自己盲猜）：</span>
+      <span class="muted">${myStonesLabel}</span>
       <div class="ab-stones-row">${myStones || '<span class="muted">已全部施放！</span>'}</div>
     </div>
     ${secretsPanelHtml}

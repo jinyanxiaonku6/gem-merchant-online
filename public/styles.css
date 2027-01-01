@@ -803,7 +803,7 @@ input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba
 .log-drawer {
   position: fixed; top: 0; right: 0; bottom: 0; width: min(340px, 92vw);
   background: rgba(7, 21, 16, 0.97); border-left: 1px solid var(--border);
-  z-index: 200; display: flex; flex-direction: column; box-shadow: -12px 0 36px rgba(0,0,0,0.6);
+  z-index: 255; display: flex; flex-direction: column; box-shadow: -12px 0 36px rgba(0,0,0,0.6);
 }
 .log-drawer-head { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
 .log-drawer-head h3 { color: var(--gold-bright); font-size: 15px; }
@@ -3731,4 +3731,88 @@ button.ll-track-chip:hover { border-color: #fde047; transform: translateY(-1px);
   justify-content: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+/* 终局复盘模块 & 悬浮返回结算条 */
+.result-modal-card {
+  width: min(760px, 100%);
+  max-height: 90vh;
+}
+.result-review {
+  margin-top: 12px;
+}
+.res-review-box {
+  background: rgba(5, 16, 13, 0.72);
+  border: 1px solid rgba(229, 190, 103, 0.3);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.res-review-box.compact { gap: 6px; }
+.res-review-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.res-review-head span {
+  font-size: 13px;
+  font-weight: 800;
+  color: #fde68a;
+}
+.res-review-head small {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.res-mini-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.res-mini-chip {
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+}
+.res-mini-chip.me { border-color: rgba(250, 204, 21, 0.65); color: #fef08a; }
+.res-mini-chip.out { opacity: 0.6; }
+.res-mini-chip em { font-style: normal; color: #6ee7b7; font-weight: 800; }
+.res-review-note { font-size: 12.5px; color: #e2e8f0; line-height: 1.45; }
+.res-review-hint {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 2px 6px;
+}
+.result-modal-card .modal-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.finished-peek-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 210;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(7, 23, 18, 0.94);
+  border: 1.5px solid rgba(229, 190, 103, 0.72);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+}
+.fpb-label {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fde68a;
+  white-space: nowrap;
 }

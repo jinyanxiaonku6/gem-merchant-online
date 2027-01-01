@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>方寸桌游局 · 在线联机桌游厅</title>
-  <meta name="description" content="方寸桌游局：内置《宝石商人》《房地产大亨》《情书》《骷髅牌》《花砖物语》《谁是牛头王》《现代艺术》《出包魔法师》《逃离绝命岛》9 款经典在线联机桌游，桌面一屏免翻页，手机端顺畅易点，支持 AI 陪玩与断线重连。" />
+  <meta name="description" content="方寸桌游局：内置《宝石商人》《房地产大亨》《情书》《骷髅牌》《花砖物语》《谁是牛头王》《现代艺术》《出包魔法师》《逃离绝命岛》9 款在线联机桌游。" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -19,7 +19,6 @@
       <div class="brand-block">
         <div class="brand-gems" id="lobby-brand-gems"></div>
         <h1 class="brand-title">方寸桌游局</h1>
-        <p class="brand-subtitle">经典桌游实时联机 · 一屏看全 · 新手零门槛 · AI 随时补位</p>
       </div>
 
       <div class="lobby-card">
@@ -436,13 +435,22 @@
     </div>
   </div>
 
+  <!-- 终局看牌面时悬浮返回结算条 -->
+  <div id="finished-peek-bar" class="finished-peek-bar hidden">
+    <span class="fpb-label">终局复盘模式</span>
+    <button type="button" id="btn-reopen-result" class="btn btn-gold small">查看终局结算</button>
+    <button type="button" data-open-log class="btn btn-outline small">本局战报</button>
+  </div>
+
   <!-- 共用终局结算 -->
   <div id="result-modal" class="modal hidden" role="dialog" aria-modal="true">
-    <div class="modal-backdrop"></div>
-    <div class="modal-card wide">
+    <div class="modal-backdrop" data-peek-result></div>
+    <div class="modal-card wide result-modal-card">
+      <button type="button" class="modal-close" data-peek-result aria-label="查看终局牌面">×</button>
       <p class="eyebrow center">终局结算</p>
       <h2 id="result-title" class="result-title">恭喜获胜！</h2>
       <div id="result-rankings" class="result-rankings"></div>
+      <div id="result-review" class="result-review"></div>
       <div class="modal-actions center" id="result-actions"></div>
     </div>
   </div>

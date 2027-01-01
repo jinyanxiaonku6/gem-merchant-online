@@ -83,6 +83,8 @@ const state = {
   roomActionBusy: false,
   roomActionTimer: null,
   clientId: null,
+  resultDismissedKey: '',
+  resultReviewIdx: -1,
   // 音效去重 & 受击状态追踪
   lastLogId: 0,
   lastTurnKey: '',
@@ -571,8 +573,98 @@ function openNobleModal() {
   openModal('noble-modal');
 }
 
+function getFinishedMatchKey() {
+  if (!state.room || !state.game) return '';
+  return `${state.room.code}_${state.game.startedAt || ''}`;
+}
+
+function renderResultReviewPanel() {
+  const reviewEl = $('result-review');
+  if (!reviewEl || !state.game || !state.room) return;
+  const gt = state.room.gameType || 'gem-merchant';
+  const game = state.game;
+
+  if (gt === 'abraca' && Array.isArray(game.roundHistory) && game.roundHistory.length > 0) {
+    const list = game.roundHistory;
+    const idx = state.resultReviewIdx >= 0 && state.resultReviewIdx < list.length ? state.resultReviewIdx : list.length - 1;
+    const tabs = list.length > 1
+      ? `<div class="ab-replay-tabs">${list.map((s, i) => `<button type="button" class="chip-btn small ${i === idx ? 'active' : ''}" data-res-review-idx="${i}">${i === list.length - 1 ? `第 ${s.round} 局（终局）` : `第 ${s.round} 局`}</button>`).join('')}</div>`
+      : '';
+    reviewEl.innerHTML = `
+      <div class="res-review-box">
+        <div class="res-review-head"><span>各小局手牌与秘密石复盘</span><small>已亮明你的盲石与全员剩余法术石</small></div>
+        ${tabs}
+        ${renderAbracaRoundSummaryHtml(list[idx], game.spells, { targetScore: game.targetScore, showCountdown: false })}
+      </div>
+    `;
+    return;
+  }
+
+  if (gt === 'modern-art' && Array.isArray(game.seasonHistory) && game.seasonHistory.length > 0) {
+    const list = game.seasonHistory;
+    const idx = state.resultReviewIdx >= 0 && state.resultReviewIdx < list.length ? state.resultReviewIdx : list.length - 1;
+    const tabs = list.length > 1
+      ? `<div class="ab-replay-tabs">${list.map((s, i) => `<button type="button" class="chip-btn small ${i === idx ? 'active' : ''}" data-res-review-idx="${i}">${i === list.length - 1 ? `第 ${s.season} 季（终局）` : `第 ${s.season} 季`}</button>`).join('')}</div>`
+      : '';
+    reviewEl.innerHTML = `
+      <div class="res-review-box">
+        <div class="res-review-head"><span>历季身价与卖画复盘</span><small>可切换查看每一季的画家榜单与收益</small></div>
+        ${tabs}
+        ${renderModernArtSeasonSummaryHtml(list[idx], state.youId, { showCountdown: false })}
+      </div>
+    `;
+    return;
+  }
+
+  if (gt === 'love-letter' && game.lastRoundSummary) {
+    const sum = game.lastRoundSummary;
+    const defs = game.cardDefs || {};
+    const chips = (sum.reveals || []).map((r) => {
+      const cardTxt = r.handValue && defs[r.handValue] ? `${r.handValue} ${defs[r.handValue].name}` : (r.alive ? '无牌' : '已出局');
+      return `<span class="res-mini-chip ${r.id === state.youId ? 'me' : ''} ${r.alive ? '' : 'out'}"><b>${esc(r.name)}${r.id === state.youId ? '(我)' : ''}</b> · ${esc(cardTxt)}</span>`;
+    }).join('');
+    const burned = sum.burnedCard && defs[sum.burnedCard.value]
+      ? ` · 本局暗扣牌「${sum.burnedCard.value} ${defs[sum.burnedCard.value].name}」`
+      : '';
+    reviewEl.innerHTML = `
+      <div class="res-review-box compact">
+        <div class="res-review-head"><span>第 ${sum.round} 局（终局）手牌复盘</span><small>${esc(sum.reason)}${esc(burned)}</small></div>
+        <div class="res-mini-chips">${chips}</div>
+      </div>
+    `;
+    return;
+  }
+
+  if (gt === 'for-sale' && game.lastReveal && Array.isArray(game.lastReveal.results)) {
+    const chips = game.lastReveal.results.map((r) => `
+      <span class="res-mini-chip ${r.playerId === state.youId ? 'me' : ''}">
+        <b>${esc(r.playerName)}${r.playerId === state.youId ? '(我)' : ''}</b> · #${r.property.value} → <em>$${r.check.value}k</em>
+      </span>
+    `).join('');
+    reviewEl.innerHTML = `
+      <div class="res-review-box compact">
+        <div class="res-review-head"><span>最后一轮卖房配对复盘</span><small>第 ${game.lastReveal.round} 轮亮牌结果</small></div>
+        <div class="res-mini-chips">${chips}</div>
+      </div>
+    `;
+    return;
+  }
+
+  if (gt === 'skull' && game.lastRoundOutcome) {
+    reviewEl.innerHTML = `
+      <div class="res-review-box compact">
+        <div class="res-review-head"><span>决胜轮复盘</span></div>
+        <div class="res-review-note">${esc(game.lastRoundOutcome.text)}</div>
+      </div>
+    `;
+    return;
+  }
+
+  reviewEl.innerHTML = '<div class="res-review-hint">可点「查看终局牌面」查看最终棋盘与公开信息，或点「本局战报」按玩家回看全场记录。</div>';
+}
+
 // ==================== 统一终局结算 ====================
-function openResultModal() {
+function openResultModal({ forceOpen = false } = {}) {
   const game = state.game;
   const gt = state.room ? state.room.gameType : 'gem-merchant';
   const iWon = game.winners.some((w) => w.id === state.youId);
@@ -593,16 +685,28 @@ function openResultModal() {
     return `<div class="rank-row ${r.rank === 1 ? 'winner' : ''}"><div class="rank-num">#${r.rank}</div><div><div class="rank-name">${esc(r.name)} ${r.id === state.youId ? '<span class="badge">我</span>' : ''} ${r.isAI ? '<span class="badge ai">AI</span>' : ''}</div><div class="rank-sub">${sub}</div></div><div class="rank-score">${scoreText}</div></div>`;
   }).join('');
 
+  renderResultReviewPanel();
+
   const isHost = state.room && state.room.hostId === state.youId;
+  const reviewBtns = '<button type="button" class="btn btn-outline" data-peek-result>查看终局牌面</button><button type="button" class="btn btn-outline" data-open-log>本局战报</button><button type="button" class="btn btn-outline" data-open-history>对局记录</button>';
   $('result-actions').innerHTML = isHost
-    ? `<button type="button" class="btn btn-outline" data-open-history>查看对局记录</button><button type="button" class="btn btn-outline" id="btn-back-lobby">返回房间换游戏</button><button type="button" class="btn btn-gold" id="btn-rematch">再来一局</button>`
-    : '<button type="button" class="btn btn-outline" data-open-history>查看对局记录</button><span class="muted">等待房主发起再来一局…</span>';
+    ? `${reviewBtns}<button type="button" class="btn btn-outline" id="btn-back-lobby">返回房间换游戏</button><button type="button" class="btn btn-gold" id="btn-rematch">再来一局</button>`
+    : `${reviewBtns}<span class="muted">等待房主发起再来一局…</span>`;
 
   const rematchBtn = $('btn-rematch');
   if (rematchBtn) rematchBtn.addEventListener('click', () => state.socket.emit('game:rematch', {}, (res) => { if (!res.ok) showToast(res.error, 'error'); }));
   const backBtn = $('btn-back-lobby');
   if (backBtn) backBtn.addEventListener('click', () => state.socket.emit('game:backToLobby', {}, (res) => { if (!res.ok) showToast(res.error, 'error'); }));
-  openModal('result-modal');
+
+  const matchKey = getFinishedMatchKey();
+  const peekBar = $('finished-peek-bar');
+  if (forceOpen || state.resultDismissedKey !== matchKey) {
+    state.resultDismissedKey = '';
+    if (peekBar) peekBar.classList.add('hidden');
+    openModal('result-modal');
+  } else {
+    if (peekBar) peekBar.classList.remove('hidden');
+  }
 }
 
 function triggerSelfHitFlash() {
@@ -786,7 +890,13 @@ function handleRoomUpdate(payload) {
       });
     }
     openResultModal();
-  } else closeModal('result-modal');
+  } else {
+    state.resultDismissedKey = '';
+    state.resultReviewIdx = -1;
+    const peekBar = $('finished-peek-bar');
+    if (peekBar) peekBar.classList.add('hidden');
+    closeModal('result-modal');
+  }
 }
 
 function renderLobbySyncBar() {
@@ -1005,6 +1115,11 @@ function initSocket() {
     clearSession();
     state.room = null;
     state.game = null;
+    state.resultDismissedKey = '';
+    state.resultReviewIdx = -1;
+    const peekBar = $('finished-peek-bar');
+    if (peekBar) peekBar.classList.add('hidden');
+    closeModal('result-modal');
     showScreen('lobby');
     showToast(p.reason || '已移出房间', 'error');
   });
@@ -1087,11 +1202,40 @@ function bindEvents() {
   }
   $('waiting-seats').addEventListener('click', (e) => { const b = e.target.closest('[data-kick]'); if (b) state.socket.emit('room:removeMember', { memberId: b.dataset.kick }, (r) => { if (!r.ok) showToast(r.error, 'error'); }); });
 
-  const leaveRoom = () => state.socket.emit('room:leave', {}, () => { clearSession(); state.room = null; state.game = null; $('banner').classList.add('hidden'); history.replaceState(null, '', '/'); showScreen('lobby'); });
+  const leaveRoom = () => state.socket.emit('room:leave', {}, () => {
+    clearSession();
+    state.room = null;
+    state.game = null;
+    state.resultDismissedKey = '';
+    state.resultReviewIdx = -1;
+    const peekBar = $('finished-peek-bar');
+    if (peekBar) peekBar.classList.add('hidden');
+    closeModal('result-modal');
+    $('banner').classList.add('hidden');
+    history.replaceState(null, '', '/');
+    showScreen('lobby');
+  });
   $('btn-leave-room').addEventListener('click', leaveRoom);
 
   document.body.addEventListener('click', (e) => {
     if (e.target.dataset && e.target.dataset.close) closeModal(e.target.dataset.close);
+    if (e.target.closest('[data-peek-result]')) {
+      state.resultDismissedKey = getFinishedMatchKey();
+      closeModal('result-modal');
+      const peekBar = $('finished-peek-bar');
+      if (peekBar && state.game && state.game.phase === 'finished') peekBar.classList.remove('hidden');
+      return;
+    }
+    if (e.target.closest('#btn-reopen-result')) {
+      if (state.game && state.game.phase === 'finished') openResultModal({ forceOpen: true });
+      return;
+    }
+    const revBtn = e.target.closest('[data-res-review-idx]');
+    if (revBtn) {
+      state.resultReviewIdx = Number(revBtn.dataset.resReviewIdx);
+      renderResultReviewPanel();
+      return;
+    }
     if (e.target.closest('[data-open-log]')) $('log-drawer').classList.toggle('hidden');
     if (e.target.closest('[data-open-history]')) {
       renderHistoryModal();
